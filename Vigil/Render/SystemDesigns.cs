@@ -23,6 +23,7 @@ public static class SystemDesigns
     public static readonly DesignInfo[] Catalog =
     [
         new("minimal", "Minimal", "Three big numbers and nothing else."),
+        new("monolith", "Monolith", "One huge number at a time: the CPU, the GPU, memory and the network in turn."),
         new("panel", "Full panel", "Everything at once, neatly in a grid."),
         new("gauges", "Gauges", "Two big dials for the CPU and the GPU."),
         new("bars", "Bars", "A list of meters, one line each."),
@@ -77,6 +78,7 @@ public static class SystemDesigns
     {
         "minimal" or "gauges" => SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory,
         "graphs" => SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Network,
+        "monolith" => SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory | SensorNeeds.Network,
         "panel" or "bars" => SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory | SensorNeeds.Network | SensorNeeds.DriveTemp,
         "dashboard" => SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory | SensorNeeds.Network | SensorNeeds.DriveTemp | SensorNeeds.Volume,
         "custom" => CleanTiles(tiles).Aggregate(SensorNeeds.Cpu, (needs, tile) => needs | TileNeeds(tile)),
@@ -120,9 +122,12 @@ public static class SystemDesigns
     public static string Hex(SKColor c) => $"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}";
 
     // A cool second colour next to the theme's accent (silver, or AuraTime's gold), so the CPU and the GPU are told apart at a glance.
-    private static SKColor DefaultSecondary(Theme theme) => theme.IsLight ? SKColor.Parse("#0284C7") : SKColor.Parse("#7DD3FC");
+    // A theme can bring its own (Concrete keeps to its greys).
+    private static SKColor DefaultSecondary(Theme theme) =>
+        theme.Secondary ?? (theme.IsLight ? SKColor.Parse("#0284C7") : SKColor.Parse("#7DD3FC"));
 
-    private static SKColor DefaultAlert(Theme theme) => theme.IsLight ? SKColor.Parse("#DC2626") : SKColor.Parse("#F87171");
+    private static SKColor DefaultAlert(Theme theme) =>
+        theme.Alert ?? (theme.IsLight ? SKColor.Parse("#DC2626") : SKColor.Parse("#F87171"));
 }
 
 /// <summary>
@@ -140,6 +145,7 @@ public sealed partial class ScreenRenderer
         {
             case "dashboard": DrawDashboard(s, options, now); break;
             case "minimal": DrawMinimal(s, options); break;
+            case "monolith": DrawMonolith(s, options, now); break;
             case "gauges": DrawGauges(s, options); break;
             case "bars": DrawBars(s, options); break;
             case "graphs": DrawGraphs(s, options); break;
@@ -182,6 +188,77 @@ public sealed partial class ScreenRenderer
         }
         Rule(180, 100, 130, theme);
         Rule(300, 100, 130, theme);
+    }
+
+    /* ------------------------------ monolith ------------------------------ */
+
+    /// <summary>How long the Monolith design shows each reading before the next.</summary>
+    private const int MonolithSeconds = 10;
+
+    private readonly record struct MonolithPage(string Label, Big Value, float UnitScale, float Fraction, string Left, string Right, SKColor Unit);
+
+    /// <summary>
+    /// One reading at a time, as big as the screen allows, with a hairline for its load and one quiet line under it.
+    /// The CPU, the GPU, memory and the network take turns; a reading past its limit stays until it is back under.
+    /// Laid out from the screen's size, so it stands upright as it is.
+    /// </summary>
+    private void DrawMonolith(SystemSnapshot s, RenderOptions o, DateTime now)
+    {
+        SystemStyle st = o.System;
+        Theme theme = o.Theme;
+        float peak = s.History.NetDown.DefaultIfEmpty(0).Max();
+        (string down, string downUnit) = RateParts(s.NetDownBps);
+        string Join(params string[] parts) => string.Join("  ·  ", parts.Where(p => p.Length > 0 && p != "–"));
+
+        MonolithPage[] pages =
+        [
+            new("CPU", TempOrLoad(s.CpuTemp, s.CpuLoad, s.Hot(AlertFlags.CpuTemp), s.CpuTempApprox), 1, (s.CpuLoad ?? 0) / 100,
+                s.CpuTemp is not null ? Join($"{PercentText(s.CpuLoad)} load", GhzText(s.CpuClockMhz)) : s.CpuName,
+                s.CpuPowerW is null ? "" : WattText(s.CpuPowerW), st.Accent),
+            new("GPU", TempOrLoad(s.GpuTemp, s.GpuLoad, s.Hot(AlertFlags.GpuTemp)), 1, (s.GpuLoad ?? 0) / 100,
+                s.GpuTemp is not null ? Join($"{PercentText(s.GpuLoad)} load", GhzText(s.GpuClockMhz)) : s.GpuName,
+                s.GpuPowerW is null ? "" : WattText(s.GpuPowerW), st.Secondary),
+            new("MEMORY", new Big(RoundText(Fraction(s.RamUsedGb, s.RamTotalGb) * 100), "%", s.Hot(AlertFlags.Ram)), 1,
+                Fraction(s.RamUsedGb, s.RamTotalGb), GbText(s.RamUsedGb, s.RamTotalGb),
+                s.VramTotalGb is null ? "" : $"VRAM {GbText(s.VramUsedGb, s.VramTotalGb)}", st.Accent),
+            new("DOWNLOAD", new Big(down, downUnit, false), 0.3f, peak > 0 ? (s.NetDownBps ?? 0) / peak : 0,
+                $"up {RateText(s.NetUpBps)}", "", st.Secondary)
+        ];
+
+        int hot = Array.FindIndex(pages, p => p.Value.Hot);
+        int index = hot >= 0 ? hot : (int)(now.Ticks / TimeSpan.TicksPerSecond / MonolithSeconds % pages.Length);
+        MonolithPage page = pages[index];
+
+        // Inside the theme's card, whichever way up the screen stands.
+        float left = 56, right = W - 56;
+        float top = 80, baseline = H / 2f + 36, rule = H - 98, foot = H - 70;
+
+        using SKFont label = Font(Semibold, 12);
+        using SKFont small = Font(Medium, 12);
+        Text(page.Label, left, top, label, theme.Muted, SKTextAlign.Left, 2);
+
+        // Where it is in the turn: one dot each, the current one filled.
+        using (var dot = new SKPaint { IsAntialias = true })
+        {
+            for (int i = 0; i < pages.Length; i++)
+            {
+                dot.Color = i == index ? StrongText(theme) : theme.Muted.WithAlpha(70);
+                _canvas.DrawCircle(right - 3 - (pages.Length - 1 - i) * 12, top - 4, 3, dot);
+            }
+        }
+
+        BigValue(o, page.Value, left - 4, baseline, right - left, 132, page.Value.Hot ? st.Alert : page.Unit, SKTextAlign.Left, page.UnitScale);
+
+        using (var line = new SKPaint { Color = theme.Muted.WithAlpha(60) })
+        {
+            _canvas.DrawRect(left, rule, right - left, 1, line);
+            line.Color = page.Value.Hot ? st.Alert : StrongText(theme);
+            _canvas.DrawRect(left, rule - 0.5f, (right - left) * Math.Clamp(page.Fraction, 0, 1), 2, line);
+        }
+
+        Text(Ellipsize(page.Left, small, right - left - (page.Right.Length > 0 ? small.MeasureText(page.Right) + 16 : 0)),
+            left, foot, small, theme.Muted);
+        if (page.Right.Length > 0) Text(page.Right, right, foot, small, theme.Muted, SKTextAlign.Right);
     }
 
     /* ------------------------------ 2. full panel ------------------------------ */

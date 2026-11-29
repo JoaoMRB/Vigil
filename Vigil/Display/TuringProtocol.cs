@@ -90,27 +90,47 @@ public static class TuringProtocol
         }
     }
 
+    /// <summary>Unchanged rows between two changed ones that are sent anyway, rather than starting a new rectangle.</summary>
+    public const int MergeGapRows = 6;
+
     /// <summary>
-    /// Smallest rectangle containing every pixel that differs between two frames. The full frame when there is no
-    /// previous frame, null when nothing changed.
+    /// The rectangles to send so the display matches <paramref name="current"/>, into <paramref name="rects"/>
+    /// (cleared first, reused from frame to frame): one for each run of changed rows, as wide as that run's changes.
+    /// Rows that did not change between them are skipped, so a number at the top and another at the bottom do not
+    /// send the whole screen in between: the panel draws each band top to bottom, and the less it draws, the less
+    /// that shows. The full frame when there is no previous frame, nothing when nothing changed.
     /// </summary>
-    public static Rect? DiffRect(ushort[]? previous, ushort[] current, int width, int height)
+    public static void DiffRects(ushort[]? previous, ushort[] current, int width, int height, List<Rect> rects)
     {
-        if (previous is null || previous.Length != current.Length) return new Rect(0, 0, width - 1, height - 1);
-        int x0 = width, y0 = height, x1 = -1, y1 = -1;
+        rects.Clear();
+        if (previous is null || previous.Length != current.Length)
+        {
+            rects.Add(new Rect(0, 0, width - 1, height - 1));
+            return;
+        }
+        int runY0 = -1, runX0 = 0, runX1 = 0, lastY = -1;
         for (int y = 0; y < height; y++)
         {
             int row = y * width;
-            for (int x = 0; x < width; x++)
+            int x0 = 0;
+            while (x0 < width && current[row + x0] == previous[row + x0]) x0++;
+            if (x0 == width) continue;
+            int x1 = width - 1;
+            while (current[row + x1] == previous[row + x1]) x1--;
+
+            if (runY0 >= 0 && y - lastY - 1 <= MergeGapRows)
             {
-                if (current[row + x] == previous[row + x]) continue;
-                if (x < x0) x0 = x;
-                if (x > x1) x1 = x;
-                if (y < y0) y0 = y;
-                if (y > y1) y1 = y;
+                runX0 = Math.Min(runX0, x0);
+                runX1 = Math.Max(runX1, x1);
             }
+            else
+            {
+                if (runY0 >= 0) rects.Add(new Rect(runX0, runY0, runX1, lastY));
+                (runY0, runX0, runX1) = (y, x0, x1);
+            }
+            lastY = y;
         }
-        return x1 < 0 ? null : new Rect(x0, y0, x1, y1);
+        if (runY0 >= 0) rects.Add(new Rect(runX0, runY0, runX1, lastY));
     }
 
     /// <summary>The most bytes one band can take: a buffer this size fits any of them.</summary>

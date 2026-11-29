@@ -107,6 +107,8 @@
 
   "design.minimal.name": "Minimal",
   "design.minimal.desc": "Drei große Zahlen und sonst nichts.",
+  "design.monolith.name": "Monolith",
+  "design.monolith.desc": "Eine riesige Zahl nach der anderen: CPU, GPU, Arbeitsspeicher und Netzwerk im Wechsel.",
   "design.panel.name": "Volles Panel",
   "design.panel.desc": "Alles auf einmal, ordentlich in einem Raster.",
   "design.gauges.name": "Rundinstrumente",

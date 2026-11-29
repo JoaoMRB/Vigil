@@ -15,6 +15,7 @@ public sealed partial class ScreenRenderer
         {
             case "dashboard": DrawDashboardPortrait(s, o, now); break;
             case "minimal": DrawMinimalPortrait(s, o); break;
+            case "monolith": DrawMonolith(s, o, now); break; // lays itself out from the screen's size
             case "gauges": DrawGaugesPortrait(s, o); break;
             case "bars": DrawBarsPortrait(s, o); break;
             case "graphs": DrawGraphsPortrait(s, o); break;
