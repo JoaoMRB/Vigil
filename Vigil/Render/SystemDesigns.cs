@@ -131,7 +131,7 @@ public static class SystemDesigns
 }
 
 /// <summary>
-/// The five designs of the system view. The screen is 480x320 and the card leaves about 48..432 by 46..274
+/// The designs of the system view. The screen is 480x320 and the card leaves about 48..432 by 46..274
 /// free; the anti burn-in shift moves everything a few pixels, so nothing is placed closer to the card's edge.
 /// </summary>
 public sealed partial class ScreenRenderer
@@ -210,14 +210,18 @@ public sealed partial class ScreenRenderer
         (string down, string downUnit) = RateParts(s.NetDownBps);
         string Join(params string[] parts) => string.Join("  ·  ", parts.Where(p => p.Length > 0 && p != "–"));
 
-        MonolithPage[] pages =
+        // Without a GPU to read (no card, or one the sensors do not know), its page would only show a dash: left out.
+        bool gpu = s.GpuTemp is not null || s.GpuLoad is not null;
+        List<MonolithPage> pages =
         [
             new("CPU", TempOrLoad(s.CpuTemp, s.CpuLoad, s.Hot(AlertFlags.CpuTemp), s.CpuTempApprox), 1, (s.CpuLoad ?? 0) / 100,
                 s.CpuTemp is not null ? Join($"{PercentText(s.CpuLoad)} load", GhzText(s.CpuClockMhz)) : s.CpuName,
                 s.CpuPowerW is null ? "" : WattText(s.CpuPowerW), st.Accent),
-            new("GPU", TempOrLoad(s.GpuTemp, s.GpuLoad, s.Hot(AlertFlags.GpuTemp)), 1, (s.GpuLoad ?? 0) / 100,
-                s.GpuTemp is not null ? Join($"{PercentText(s.GpuLoad)} load", GhzText(s.GpuClockMhz)) : s.GpuName,
-                s.GpuPowerW is null ? "" : WattText(s.GpuPowerW), st.Secondary),
+            .. gpu
+                ? [new MonolithPage("GPU", TempOrLoad(s.GpuTemp, s.GpuLoad, s.Hot(AlertFlags.GpuTemp)), 1, (s.GpuLoad ?? 0) / 100,
+                    s.GpuTemp is not null ? Join($"{PercentText(s.GpuLoad)} load", GhzText(s.GpuClockMhz)) : s.GpuName,
+                    s.GpuPowerW is null ? "" : WattText(s.GpuPowerW), st.Secondary)]
+                : Array.Empty<MonolithPage>(),
             new("MEMORY", new Big(RoundText(Fraction(s.RamUsedGb, s.RamTotalGb) * 100), "%", s.Hot(AlertFlags.Ram)), 1,
                 Fraction(s.RamUsedGb, s.RamTotalGb), GbText(s.RamUsedGb, s.RamTotalGb),
                 s.VramTotalGb is null ? "" : $"VRAM {GbText(s.VramUsedGb, s.VramTotalGb)}", st.Accent),
@@ -225,8 +229,8 @@ public sealed partial class ScreenRenderer
                 $"up {RateText(s.NetUpBps)}", "", st.Secondary)
         ];
 
-        int hot = Array.FindIndex(pages, p => p.Value.Hot);
-        int index = hot >= 0 ? hot : (int)(now.Ticks / TimeSpan.TicksPerSecond / MonolithSeconds % pages.Length);
+        int hot = pages.FindIndex(p => p.Value.Hot);
+        int index = hot >= 0 ? hot : (int)(now.Ticks / TimeSpan.TicksPerSecond / MonolithSeconds % pages.Count);
         MonolithPage page = pages[index];
 
         // Inside the theme's card, whichever way up the screen stands.
@@ -240,10 +244,10 @@ public sealed partial class ScreenRenderer
         // Where it is in the turn: one dot each, the current one filled.
         using (var dot = new SKPaint { IsAntialias = true })
         {
-            for (int i = 0; i < pages.Length; i++)
+            for (int i = 0; i < pages.Count; i++)
             {
                 dot.Color = i == index ? StrongText(theme) : theme.Muted.WithAlpha(70);
-                _canvas.DrawCircle(right - 3 - (pages.Length - 1 - i) * 12, top - 4, 3, dot);
+                _canvas.DrawCircle(right - 3 - (pages.Count - 1 - i) * 12, top - 4, 3, dot);
             }
         }
 
