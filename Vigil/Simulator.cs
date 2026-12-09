@@ -28,7 +28,7 @@ public static class Simulator
         settings.Views = [.. settings.Views];
         var link = new SimulatedLink();
         // Games here last seconds: a summary after any game of 10 seconds or more, to see it.
-        using var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { MinGameLength = TimeSpan.FromSeconds(10) };
+        using var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { MinGameLength = TimeSpan.FromSeconds(10), KeepFiles = false };
         using var form = new SimulatorForm(settings, display, link);
         display.Start();
         Application.Run(form);
@@ -47,7 +47,7 @@ public static class Simulator
         // Never saved. No summary after games until its own cases: the others expect the usual view at once.
         var settings = new Settings { Brightness = 60, LockScreen = "dim", GameSummary = new GameSummarySettings { On = false } };
         var link = new SimulatedLink();
-        var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(2) };
+        var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(3), KeepFiles = false };
         display.Start();
 
         void Check(string name, Func<bool> done, int timeoutMs)
@@ -200,7 +200,7 @@ public static class Simulator
             settings.GameSummary = new GameSummarySettings { Seconds = 10 };
             display.ApplySettings();
             link.GameFullScreen = true;
-            Thread.Sleep(4000); // past the hold, and longer than the shortest game summed up
+            Thread.Sleep(5000); // past the hold, and longer than the shortest game summed up
             Check("summary on, games left to the usual views: the usual view", () => !display.Gaming && Showing() == ScreenView.Clock, 0);
             link.GameFullScreen = false;
             Check("game over: its summary, with readings", () =>
@@ -226,6 +226,32 @@ public static class Simulator
             NoErrorSince("cable out and in: no error on the way");
 
             // No device announcement: a write fails while the port is still listed.
+
+            // The temperature history: learns the usual, warns once for a lasting difference, starts over after a cleaning.
+            {
+                var history = new TemperatureHistory(keep: false);
+                HotterThanNormal? warned = null;
+                int warnings = 0;
+                history.Hotter += h => { warned = h; warnings++; };
+                var day0 = new DateTime(2026, 1, 1, 12, 0, 0);
+                void Day(DateTime day, float cpu)
+                {
+                    // 100 readings over the afternoon, 11 minutes apart: the history saves and checks every ten.
+                    for (int i = 0; i < 100; i++)
+                        history.Add(new SystemSnapshot { CpuTemp = cpu, CpuLoad = 15, GpuTemp = 40, GpuLoad = 5 }, day.AddMinutes(i * 11));
+                }
+                for (int d = 0; d < 30; d++) Day(day0.AddDays(d), 45);
+                Check("history: a month at the usual temperature, no warning", () => warnings == 0 && history.Report(day0.AddDays(30)).Cpu is { Degrees: < 1 }, 0);
+                for (int d = 30; d < 37; d++) Day(day0.AddDays(d), 56);
+                Check("history: a week 11 °C warmer, one warning for the CPU", () => warnings == 1 && warned is { Part: "cpu", Degrees: >= 8 }, 0);
+                history.MarkCleaned(day0.AddDays(37));
+                for (int d = 37; d < 50; d++) Day(day0.AddDays(d), 47);
+                Check("history: after a cleaning, compared with itself again", () => warnings == 1 && history.Report(day0.AddDays(50)).Cpu is { Degrees: < 1 }, 0);
+                HistoryReport months = history.Report(day0.AddDays(50));
+                Check("history: months charted at the usual load", () => months.CpuBand == 1 && months.GpuBand == 0 && months.Months[^3].Cpu is null && months.Months[^2].Cpu is > 44 and < 46, 0);
+                history.Clear();
+                Check("history: deleted, nothing left", () => history.Report(day0).Days == 0, 0);
+            }
             seen.Clear();
             link.Plugged = false;
             Check("pulled, unannounced: NotFound after the write fails", () => display.Status == DisplayStatus.NotFound, 3000);

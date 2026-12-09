@@ -1,8 +1,8 @@
 // Checks the settings window's texts (Vigil/Ui/i18n/*.json) against the code that uses them:
 //   - every language has exactly the keys of en.json, with the same {placeholders};
 //   - every key the page (index.html, app.js) and the app (UiText.Get in *.cs) ask for is in en.json,
-//     including the ones built from ids: view.<id>.*, design.<id>.*, metric.<id>, games.item.<id>, cpu.<state>.*,
-//     status.<key>.
+//     including the ones built from ids: view.<id>.*, design.<id>.*, metric.<id>, games.item.<id>, capture.corner.<id>,
+//     cpu.<state>.*, status.<key>.
 // Run: node tools/check-i18n.mjs   (exit code 1 when something is wrong)
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -55,6 +55,9 @@ for (const value of ['off', 'system', 'clock']) need.add(`views.game.${value}`);
 // The summary after a game: its readings, as GameSummary.cs lists them.
 const summaryAll = /All =\s*\[([^\]]+)\]/.exec(read(join(root, 'GameSummary.cs')))[1];
 for (const m of summaryAll.matchAll(/"([\w-]+)"/g)) need.add(`games.item.${m[1]}`);
+// The corners of the microphone and camera warning, as CaptureWatch.cs lists them.
+const corners = /Corners =\s*\[([^\]]+)\]/.exec(read(join(root, 'CaptureWatch.cs')))[1];
+for (const m of corners.matchAll(/"([\w-]+)"/g)) need.add(`capture.corner.${m[1]}`);
 
 for (const key of need) if (!(key in en)) problems.push(`en.json: missing ${key}, which the code uses`);
 for (const key of Object.keys(en)) {

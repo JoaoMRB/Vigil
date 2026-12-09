@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Win32;
 using Vigil.Display;
 
@@ -39,6 +40,12 @@ public sealed class TrayApp : ApplicationContext
 
         _display = new DisplayService(_settings);
         _display.StatusChanged += () => _ui.BeginInvoke(UpdateTooltip);
+        _display.History.Hotter += hotter => _ui.BeginInvoke(() =>
+        {
+            if (!_settings.HotterWarning) return;
+            _tray.ShowBalloonTip(15000, "Vigil", UiText.Get("tray.hotter", ("part", hotter.Part.ToUpperInvariant()),
+                ("degrees", Math.Round(hotter.Degrees).ToString(CultureInfo.CurrentCulture))), ToolTipIcon.Warning);
+        });
 
         _autostartItem = new ToolStripMenuItem(UiText.Get("tray.autostart")) { CheckOnClick = true };
         _autostartItem.Click += (_, _) => Autostart.Set(_autostartItem.Checked, _settings);
@@ -75,7 +82,8 @@ public sealed class TrayApp : ApplicationContext
         _updater.Changed += () => _ui.BeginInvoke(SyncUpdateItem);
 
         _display.Start();
-        if (openWindow) ShowWindow();
+        // A first run opens the window, with its guide, however Vigil was started.
+        if (openWindow || !_settings.GuideDone) ShowWindow();
         _updater.Start();
     }
 

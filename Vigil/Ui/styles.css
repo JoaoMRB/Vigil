@@ -539,3 +539,126 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 .portrait .summary-preview { width: 40%; }
 .portrait .summary-preview img { aspect-ratio: 2 / 3; }
 .selects { display: flex; flex-direction: column; gap: 8px; }
+
+/* ------------------------------ tabs ------------------------------ */
+
+/* Over the cards, staying in sight while they scroll. A card outside the tab shown is left out (not [hidden]: a
+   card can also be hidden by its own rule, and the two must not undo each other). */
+.tabs {
+  position: sticky;
+  top: -24px;
+  z-index: 1;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin: -24px -24px 0;
+  padding: 16px 24px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.tabs button {
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.tabs button:hover { color: var(--text); background: var(--hover); }
+.tabs button[aria-selected="true"] { color: var(--text); background: var(--raised); box-shadow: 0 0 0 1px var(--border-strong) inset; }
+.off-tab { display: none !important; }
+
+/* ------------------------------ temperature history ------------------------------ */
+
+.history-status { margin: 0; color: var(--muted); }
+.history-status[data-state="warn"] { color: var(--warn); }
+.history-chart { position: relative; margin: 14px 0 0; }
+.history-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+.history-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.history-legend small { color: var(--subtle); font-size: 12px; }
+.history-legend i { width: 12px; height: 2px; border-radius: 1px; }
+.history-legend i.dash { height: 0; border-top: 1px dashed var(--muted); }
+.history-plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+.history-plot .grid { stroke: var(--border); stroke-width: 1; }
+.history-plot .axis { fill: var(--subtle); font-size: 11px; }
+.history-plot .label { fill: var(--text); font-size: 11px; font-weight: 500; }
+.history-plot .cleaned { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.history-plot .cross { stroke: var(--border-strong); stroke-width: 1; }
+.history-plot .hit { fill: transparent; }
+.history-tip {
+  position: absolute;
+  top: 26px;
+  display: grid;
+  gap: 2px;
+  min-width: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-size: 12px;
+  pointer-events: none;
+}
+.history-tip span { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.history-tip span i { flex: none; display: block; width: 8px; height: 8px; border-radius: 50%; }
+.history-tip b { margin-left: auto; color: var(--text); font-weight: 500; }
+.history-tip em { color: var(--subtle); font-style: normal; }
+.history-table { margin-top: 10px; color: var(--muted); font-size: 12px; }
+.history-table summary { cursor: pointer; }
+.history-table table { width: 100%; margin-top: 6px; border-collapse: collapse; }
+.history-table th, .history-table td { padding: 4px 0; border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; }
+.history-table th { color: var(--subtle); }
+
+/* ------------------------------ first-run guide ------------------------------ */
+
+.head-end { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; max-width: 60%; }
+.head-end .status { max-width: none; min-width: 0; }
+.status-help { height: 30px; padding: 0 12px; }
+
+.guide {
+  width: min(520px, calc(100vw - 48px));
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / .5);
+}
+/* Light enough that the preview behind it shows what each choice does. */
+.guide::backdrop { background: rgb(0 0 0 / .45); }
+.guide-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 0; }
+.guide-step { color: var(--subtle); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.guide-skip { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.guide-skip:hover { color: var(--text); }
+.guide-page { padding: 8px 20px 4px; }
+.guide-page h2 { margin: 4px 0 6px; font-size: 20px; line-height: 28px; font-weight: 600; }
+.guide-page > p { margin: 0 0 14px; color: var(--muted); }
+.guide-status { display: flex; align-items: center; gap: 8px; color: var(--text) !important; }
+.guide-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--subtle); }
+.guide-status[data-state="connected"]::before { background: var(--ok); }
+.guide-status[data-state="busy"]::before { background: var(--warn); }
+.guide-status[data-state="error"]::before { background: var(--err); }
+.guide-help { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.guide-help ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+.guide-help li + li { margin-top: 4px; }
+.guide-views { display: grid; gap: 8px; }
+.guide-view {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.guide-view strong { color: var(--text); font-weight: 500; }
+.guide-view span { font-size: 12px; line-height: 16px; }
+.guide-view:hover { background: var(--hover); }
+.guide-view[aria-pressed="true"] { border-color: var(--primary); background: var(--raised); }
+.guide-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px 20px; }

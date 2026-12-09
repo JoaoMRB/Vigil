@@ -59,6 +59,7 @@ public sealed class MainForm : Form
         Controls.Add(_web);
 
         _display.StatusChanged += OnStatusChanged;
+        _display.LastGameChanged += OnLastGameChanged;
         _display.WindowOpened(); // the preview shows the sensors, with or without the screen
         _timer.Tick += (_, _) =>
         {
@@ -92,6 +93,7 @@ public sealed class MainForm : Form
         if (disposing)
         {
             _display.StatusChanged -= OnStatusChanged;
+            _display.LastGameChanged -= OnLastGameChanged;
             _display.WindowClosed();
             if (_updater is not null) _updater.Changed -= OnUpdateChanged;
             _timer.Dispose();
@@ -194,6 +196,21 @@ public sealed class MainForm : Form
                     SendFrame();
                     break;
                 }
+                case "history":
+                    SendHistory();
+                    break;
+                case "historyCleaned":
+                    _display.History.MarkCleaned(DateTime.Now);
+                    SendHistory();
+                    break;
+                case "historyClear":
+                    _display.History.Clear();
+                    SendHistory();
+                    break;
+                case "replaySummary":
+                    _display.ShowLastGame();
+                    SendFrame();
+                    break;
                 case "screen":
                     _display.ScreenOff = !message.GetProperty("on").GetBoolean();
                     SendFrame();
@@ -224,7 +241,18 @@ public sealed class MainForm : Form
             case "orientation": s.Orientation = value.GetString() ?? ""; break;
             case "checkUpdates": s.CheckUpdates = value.GetBoolean(); break;
             case "approxCpuTemp": s.ApproxCpuTemp = value.GetBoolean(); break;
+            case "hotterWarning": s.HotterWarning = value.GetBoolean(); break;
+            case "guideDone": s.GuideDone = value.GetBoolean(); break;
             case "gameView": s.GameView = value.GetString() ?? ""; break;
+            case "capture":
+                // A new object, never changed in place: the display thread may be reading the old one. Normalise cleans it.
+                s.Capture = new CaptureSettings
+                {
+                    Mic = value.GetProperty("mic").GetBoolean(),
+                    Camera = value.GetProperty("camera").GetBoolean(),
+                    Corner = value.GetProperty("corner").GetString() ?? ""
+                };
+                break;
             case "gameSummary":
                 // A new object, never changed in place: the display thread may be reading the old one. Normalise cleans it.
                 s.GameSummary = new GameSummarySettings
@@ -466,6 +494,7 @@ public sealed class MainForm : Form
         metrics = SystemDesigns.Metrics.Select(m => new { id = m.Id }),
         alertRange = new { min = AlertLimits.MinTemp, max = AlertLimits.MaxTemp },
         alertDefaults = new AlertLimits(),
+        captureCorners = CaptureSettings.Corners,
         summaryItems = GameSummaryItems.All,
         summaryMax = GameSummaryItems.Max,
         summarySeconds = GameSummarySettings.SecondsChoices,
@@ -484,7 +513,15 @@ public sealed class MainForm : Form
         orientation = _settings.Orientation,
         checkUpdates = _settings.CheckUpdates,
         approxCpuTemp = _settings.ApproxCpuTemp,
+        hotterWarning = _settings.HotterWarning,
+        guideDone = _settings.GuideDone,
         gameView = _settings.GameView,
+        capture = new
+        {
+            mic = _settings.Capture.Mic,
+            camera = _settings.Capture.Camera,
+            corner = _settings.Capture.Corner
+        },
         gameSummary = new
         {
             on = _settings.GameSummary.On,
@@ -607,13 +644,22 @@ public sealed class MainForm : Form
         }
         Post(new { type = "designThumbs", thumbs });
 
-        // The summary after a game, with made-up numbers and the readings chosen, in the current design's colours.
+        // The summary after a game: the last real one when there is one, made-up numbers until then; with the
+        // readings chosen, in the current design's colours.
+        GameSummary? last = _display.LastGame;
         SystemStyle current = SystemDesigns.Resolve(theme, s.SystemDesign, s.Designs.GetValueOrDefault(s.SystemDesign), s.CustomTiles);
         var summaryOptions = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _display.Text, current,
             s.Orientation, s.GameSummary.Items);
-        _thumbRenderer.Draw(now, summaryOptions, ScreenView.GameSummary, ScreenData.Empty with { Game = GameSummary.Sample });
+        _thumbRenderer.Draw(now, summaryOptions, ScreenView.GameSummary, ScreenData.Empty with { Game = last ?? GameSummary.Sample });
         using SKData summary = _thumbRenderer.Bitmap.Encode(SKEncodedImageFormat.Webp, 88);
-        Post(new { type = "summaryThumb", image = "data:image/webp;base64," + Convert.ToBase64String(summary.AsSpan()) });
+        Post(new
+        {
+            type = "summaryThumb",
+            image = "data:image/webp;base64," + Convert.ToBase64String(summary.AsSpan()),
+            // When the last game ended, as the page shows a date: "9 December, 23:25".
+            last = last is null ? null : last.End.ToString(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern + ", " +
+                (s.Use24h ? "HH:mm" : "h:mm tt"), CultureInfo.CurrentCulture)
+        });
     }
 
     /// <summary>Draws the frame the display gets and hands it to the page as a PNG.</summary>
@@ -644,6 +690,12 @@ public sealed class MainForm : Form
         _firstFrame.TrySetResult();
     }
 
+    /// <summary>A game was just summed up: the window's summary shows it instead of the sample.</summary>
+    private void OnLastGameChanged()
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(SendThumbs);
+    }
+
     private void OnStatusChanged()
     {
         if (IsHandleCreated && !IsDisposed) BeginInvoke(ShowStatus);
@@ -663,6 +715,27 @@ public sealed class MainForm : Form
             _ => ("idle", "notFound")
         };
         Post(new { type = "status", state, key, detail = _display.Detail });
+    }
+
+    /// <summary>The temperature history for the Health tab: the months, the cleanings, and how it compares now.</summary>
+    private void SendHistory()
+    {
+        HistoryReport report = _display.History.Report(DateTime.Now);
+        static object? Part(HotterThanNormal? h) => h is null ? null : new { degrees = Math.Round(h.Degrees, 1) };
+        Post(new
+        {
+            type = "history",
+            days = report.Days,
+            months = report.Months.Select(m => new { month = m.Month, cpu = Round(m.Cpu), gpu = Round(m.Gpu) }),
+            cpuBand = report.CpuBand,
+            gpuBand = report.GpuBand,
+            cleaned = report.Cleaned,
+            cpu = Part(report.Cpu),
+            gpu = Part(report.Gpu),
+            size = _display.History.FileSize
+        });
+
+        static double? Round(double? value) => value is { } v ? Math.Round(v, 1) : null;
     }
 
     private void Post(object message)

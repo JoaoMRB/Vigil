@@ -57,6 +57,9 @@ public sealed class Settings
     /// <summary>Once a game is over, how long it lasted and how hot the PC got, for a few seconds.</summary>
     public GameSummarySettings GameSummary { get; set; } = new();
 
+    /// <summary>A warning over every view while an app uses the microphone or the camera.</summary>
+    public CaptureSettings Capture { get; set; } = new();
+
     /// <summary>Turn the backlight down to <see cref="NightBrightness"/> between <see cref="NightStart"/> and <see cref="NightEnd"/>.</summary>
     public bool NightDim { get; set; }
     /// <summary>"HH:mm", local time. The night may run past midnight (22:00 to 07:00).</summary>
@@ -77,6 +80,12 @@ public sealed class Settings
 
     /// <summary>Without the CPU's own sensor, show the ACPI thermal zone, marked "~". Off by default: it can be far off.</summary>
     public bool ApproxCpuTemp { get; set; }
+
+    /// <summary>A notification when the PC runs clearly warmer than it used to, at the same load.</summary>
+    public bool HotterWarning { get; set; } = true;
+
+    /// <summary>The first-run guide was seen (or skipped). False only for a settings file that did not exist yet.</summary>
+    public bool GuideDone { get; set; } = true;
     /// <summary>The user closed the window's guide to turning the CPU temperature on.</summary>
     public bool CpuTempHintDismissed { get; set; }
 
@@ -92,7 +101,7 @@ public sealed class Settings
     /// <summary>Another settings file to use instead of the real one (the --settings-file checks never touch the user's).</summary>
     public static string? FilePathOverride { get; set; }
 
-    private static string FilePath => FilePathOverride
+    public static string FilePath => FilePathOverride
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vigil", "settings.json");
 
     /// <summary>Where the app kept its settings while it was called AuraTime.</summary>
@@ -102,6 +111,7 @@ public sealed class Settings
     /// <summary>The file is in the user's own folder: it is read and written with the user's rights (AsUser).</summary>
     public static Settings Load()
     {
+        bool firstRun = false;
         try
         {
             string? json = AsUser.Run(() =>
@@ -115,6 +125,7 @@ public sealed class Settings
                 return File.Exists(FilePath) ? File.ReadAllText(FilePath) : null;
             });
 
+            firstRun = json is null;
             if (json is not null)
             {
                 Settings? loaded = JsonSerializer.Deserialize<Settings>(json);
@@ -130,7 +141,8 @@ public sealed class Settings
             // A broken or unreadable file must not stop the app: start from the defaults.
             Log.Warn("settings", e);
         }
-        return new Settings();
+        // No file: a first run, which opens with the guide. A broken one is someone who has used Vigil before.
+        return new Settings { GuideDone = !firstRun };
     }
 
     /// <summary>
@@ -138,23 +150,7 @@ public sealed class Settings
     /// real one's place. A crash or a power cut halfway through leaves the old file whole, never a cut-off one that
     /// <see cref="Load"/> would have to throw away for the defaults.
     /// </summary>
-    public void Save()
-    {
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
-        AsUser.Run(() =>
-        {
-            string path = FilePath;
-            string temp = path + ".tmp";
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                file.Write(json);
-                file.Flush(flushToDisk: true);
-            }
-            // On the same drive, Windows swaps the two in one step.
-            File.Move(temp, path, overwrite: true);
-        });
-    }
+    public void Save() => DataFiles.WriteSafely(FilePath, JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions));
 
     public static readonly string[] AllViews = ["clock", "system", "weather", "world", "music"];
 
@@ -180,6 +176,7 @@ public sealed class Settings
         if (!LockScreenChoices.Contains(LockScreen)) LockScreen = "dim";
         if (!GameViewChoices.Contains(GameView)) GameView = "off";
         GameSummary = (GameSummary ?? new GameSummarySettings()).Cleaned();
+        Capture = (Capture ?? new CaptureSettings()).Cleaned();
         if (!Render.Orientations.All.Contains(Orientation)) Orientation = Render.Orientations.Default;
         NightStart = ParseTime(NightStart, 22).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         NightEnd = ParseTime(NightEnd, 7).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
