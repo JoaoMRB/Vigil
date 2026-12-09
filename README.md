@@ -72,7 +72,7 @@ and you can turn off either one. It waits in the tray and stays out of the way.
 ### The settings window
 
 <p align="center">
-  <img src="docs/images/app-window.webp" alt="Vigil's settings window: a live preview of the screen on the left, the views and their options on the right" width="720">
+  <img src="docs/images/app-window.webp" alt="Vigil's settings window: a live preview of the screen on the left; on the right, the Screen, Look, Health and System tabs, with the views and their options" width="720">
 </p>
 
 The preview on the left is the exact picture sent to the screen, refreshed every second. Under it are the quick

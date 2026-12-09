@@ -4,6 +4,8 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 - A summary after a game. Once a game of 10 minutes or more is over, the screen shows for 20 seconds how long it
   lasted, up to four readings you pick (the highest or average CPU and GPU temperatures and loads, the highest
