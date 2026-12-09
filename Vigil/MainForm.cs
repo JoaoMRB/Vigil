@@ -60,6 +60,7 @@ public sealed class MainForm : Form
 
         _display.StatusChanged += OnStatusChanged;
         _display.LastGameChanged += OnLastGameChanged;
+        _display.Capture.CameraSeenChanged += OnCameraSeenChanged;
         _display.WindowOpened(); // the preview shows the sensors, with or without the screen
         _timer.Tick += (_, _) =>
         {
@@ -94,6 +95,7 @@ public sealed class MainForm : Form
         {
             _display.StatusChanged -= OnStatusChanged;
             _display.LastGameChanged -= OnLastGameChanged;
+            _display.Capture.CameraSeenChanged -= OnCameraSeenChanged;
             _display.WindowClosed();
             if (_updater is not null) _updater.Changed -= OnUpdateChanged;
             _timer.Dispose();
@@ -495,6 +497,7 @@ public sealed class MainForm : Form
         alertRange = new { min = AlertLimits.MinTemp, max = AlertLimits.MaxTemp },
         alertDefaults = new AlertLimits(),
         captureCorners = CaptureSettings.Corners,
+        cameraSeen = _display.Capture.CameraSeen,
         summaryItems = GameSummaryItems.All,
         summaryMax = GameSummaryItems.Max,
         summarySeconds = GameSummarySettings.SecondsChoices,
@@ -688,6 +691,12 @@ public sealed class MainForm : Form
             night = _settings.IsNight(now)
         });
         _firstFrame.TrySetResult();
+    }
+
+    /// <summary>Vigil just found out whether the camera can be seen on this PC: the window shows or hides its switch.</summary>
+    private void OnCameraSeenChanged()
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(() => Post(new { type = "cameraSeen", value = _display.Capture.CameraSeen }));
     }
 
     /// <summary>A game was just summed up: the window's summary shows it instead of the sample.</summary>

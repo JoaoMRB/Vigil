@@ -121,6 +121,7 @@
   "capture.mic": "Microphone",
   "capture.micDesc": "Muted in Windows, it shows struck through. A mute inside the app itself, as in Discord or Teams, can't be seen.",
   "capture.camera": "Camera",
+  "capture.cameraNote": "This version of Windows doesn’t let other apps know when the camera is in use, so only the microphone can be watched.",
   "capture.corner": "Corner",
   "capture.corner.top-left": "Top left",
   "capture.corner.top-right": "Top right",

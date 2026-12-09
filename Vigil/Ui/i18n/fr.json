@@ -121,6 +121,7 @@
   "capture.mic": "Micro",
   "capture.micDesc": "Coupé dans Windows, il apparaît barré. Une coupure dans l’app elle-même, comme dans Discord ou Teams, ne se voit pas.",
   "capture.camera": "Caméra",
+  "capture.cameraNote": "Cette version de Windows ne laisse pas les autres apps savoir quand la caméra est utilisée : seul le micro peut être surveillé.",
   "capture.corner": "Coin",
   "capture.corner.top-left": "En haut à gauche",
   "capture.corner.top-right": "En haut à droite",

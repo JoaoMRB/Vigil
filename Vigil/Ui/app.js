@@ -87,6 +87,10 @@ function receive(message) {
     case 'update':
       showUpdate(message);
       break;
+    case 'cameraSeen':
+      model.cameraSeen = message.value;
+      syncCapture();
+      break;
     case 'history':
       showHistory(message);
       break;
@@ -743,7 +747,11 @@ function syncCapture() {
   setSwitch($('capture-camera'), capture.camera);
   $('capture-corner').value = capture.corner;
   // Neither watched: no warning, so no corner for it.
-  $('capture-corner-field').hidden = !capture.mic && !capture.camera;
+  // Where the camera cannot be seen, its switch is left out and a note says why.
+  const camera = model.cameraSeen !== false;
+  $('capture-camera-row').hidden = !camera;
+  $('capture-camera-note').hidden = camera;
+  $('capture-corner-field').hidden = !capture.mic && !(camera && capture.camera);
 }
 
 /* ------------------------------ summary after a game ------------------------------ */

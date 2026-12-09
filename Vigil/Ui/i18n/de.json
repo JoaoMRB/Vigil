@@ -121,6 +121,7 @@
   "capture.mic": "Mikrofon",
   "capture.micDesc": "In Windows stummgeschaltet, erscheint es durchgestrichen. Eine Stummschaltung in der App selbst, etwa in Discord oder Teams, ist nicht zu sehen.",
   "capture.camera": "Kamera",
+  "capture.cameraNote": "Diese Windows-Version verrät anderen Apps nicht, wann die Kamera benutzt wird. Darum kann nur das Mikrofon überwacht werden.",
   "capture.corner": "Ecke",
   "capture.corner.top-left": "Oben links",
   "capture.corner.top-right": "Oben rechts",

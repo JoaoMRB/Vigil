@@ -160,12 +160,14 @@
           </span>
           <button class="switch" id="capture-mic" role="switch" aria-labelledby="capture-mic-label" aria-describedby="capture-mic-desc"></button>
         </div>
-        <div class="row">
+        <div class="row" id="capture-camera-row">
           <span class="row-text">
             <span class="row-title" id="capture-camera-label" data-i18n="capture.camera">Camera</span>
           </span>
           <button class="switch" id="capture-camera" role="switch" aria-labelledby="capture-camera-label"></button>
         </div>
+        <!-- Where Windows keeps the camera's use out of reach (CaptureWatch.RecordWorks), its switch is left out. -->
+        <p class="hint capture-note" id="capture-camera-note" hidden data-i18n="capture.cameraNote">This version of Windows doesn't let other apps know when the camera is in use, so only the microphone can be watched.</p>
         <div class="field" id="capture-corner-field">
           <label class="field-label" for="capture-corner" data-i18n="capture.corner">Corner</label>
           <select class="select" id="capture-corner"></select>

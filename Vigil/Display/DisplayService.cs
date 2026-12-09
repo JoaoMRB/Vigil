@@ -134,7 +134,17 @@ public sealed class DisplayService : IDisposable
     public TimeSpan? MinGameLength { get; init; }
 
     /// <summary>The last game's summary and the temperature history are kept in files. Not by the simulator, which leaves no trace.</summary>
-    public bool KeepFiles { get; init; } = true;
+    public bool KeepFiles
+    {
+        get => _keepFiles;
+        init
+        {
+            _keepFiles = value;
+            Capture.KeepFiles = value;
+        }
+    }
+
+    private readonly bool _keepFiles = true;
 
     private const string LastGameFile = "last-game.json";
 
