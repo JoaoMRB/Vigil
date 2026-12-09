@@ -4,6 +4,8 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-09
+
 ### Fixed
 - The microphone warning did not show on recent Windows 11 builds, which no longer keep the record of which app uses
   the microphone where an app can read it. Vigil now asks Windows' audio service whether any app is recording from
