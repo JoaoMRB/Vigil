@@ -121,6 +121,7 @@
   "capture.mic": "Microfone",
   "capture.micDesc": "Silenciado no Windows, aparece riscado. O silêncio dentro da própria app, como no Discord ou no Teams, não se consegue ver.",
   "capture.camera": "Câmara",
+  "capture.cameraNote": "Esta versão do Windows não deixa as outras apps saberem quando a câmara está em uso, por isso só o microfone pode ser vigiado.",
   "capture.corner": "Canto",
   "capture.corner.top-left": "Em cima, à esquerda",
   "capture.corner.top-right": "Em cima, à direita",

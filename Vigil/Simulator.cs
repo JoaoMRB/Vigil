@@ -227,6 +227,25 @@ public static class Simulator
 
             // No device announcement: a write fails while the port is still listed.
 
+            // The camera: Windows' usage record is learnt to work or not from what the audio service says.
+            {
+                var watch = new CaptureWatch { KeepFiles = false };
+                int changes = 0;
+                watch.CameraSeenChanged += () => changes++;
+                bool unknownShows = watch.RecordWorks is null && watch.CameraSeen;
+                for (int i = 0; i < 4; i++) watch.LearnRecord(recording: true, recorded: false);
+                bool notYet = watch.CameraSeen;
+                watch.LearnRecord(recording: true, recorded: false);
+                Check("camera: shown until known, hidden after 10 s of recording the record misses",
+                    () => unknownShows && notYet && !watch.CameraSeen && watch.RecordWorks == false && changes == 1, 0);
+                watch.LearnRecord(recording: false, recorded: true);
+                Check("camera: the record seen working, shown again", () => watch.CameraSeen && watch.RecordWorks == true && changes == 2, 0);
+                for (int i = 0; i < 3; i++) watch.LearnRecord(recording: true, recorded: false);
+                watch.LearnRecord(recording: false, recorded: false);
+                for (int i = 0; i < 3; i++) watch.LearnRecord(recording: true, recorded: false);
+                Check("camera: gaps in the recording start the count over", () => watch.RecordWorks == true, 0);
+            }
+
             // The temperature history: learns the usual, warns once for a lasting difference, starts over after a cleaning.
             {
                 var history = new TemperatureHistory(keep: false);

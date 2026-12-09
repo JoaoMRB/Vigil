@@ -662,3 +662,4 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 .guide-view:hover { background: var(--hover); }
 .guide-view[aria-pressed="true"] { border-color: var(--primary); background: var(--raised); }
 .guide-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px 20px; }
+.capture-note { margin: 0; padding: 12px 20px; border-top: 1px solid var(--border); }

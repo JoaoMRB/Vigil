@@ -121,6 +121,7 @@
   "capture.mic": "Microfono",
   "capture.micDesc": "Disattivato in Windows, appare barrato. Il muto dentro l’app stessa, come in Discord o Teams, non si vede.",
   "capture.camera": "Fotocamera",
+  "capture.cameraNote": "Questa versione di Windows non lascia sapere alle altre app quando la fotocamera è in uso, quindi si può controllare solo il microfono.",
   "capture.corner": "Angolo",
   "capture.corner.top-left": "In alto a sinistra",
   "capture.corner.top-right": "In alto a destra",

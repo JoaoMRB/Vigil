@@ -4,6 +4,16 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-09
+
+### Fixed
+- The microphone warning did not show on recent Windows 11 builds, which no longer keep the record of which app uses
+  the microphone where an app can read it. Vigil now asks Windows' audio service whether any app is recording from
+  a microphone, which works on every version. The camera has no such way. Which build changed it is not known, so
+  Vigil finds out on each PC: once an app has recorded for ten seconds without the record showing it, the camera's
+  switch is left out, with a note that says why, and the finding is kept for next time. Should the record show an
+  app again, the switch comes back.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added
