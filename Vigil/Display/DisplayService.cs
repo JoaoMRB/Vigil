@@ -63,9 +63,20 @@ public sealed class DisplayService : IDisposable
     private readonly ManualResetEventSlim _readyToSleep = new(true);
 
     private readonly Func<bool> _fullScreen;
-    private volatile bool _gaming;
-    /// <summary>When the full-screen state started to differ from <see cref="Gaming"/> (Environment.TickCount64), or -1.</summary>
+    /// <summary>
+    /// A game fills the PC's screen, held as <see cref="GameHoldMs"/> says. Followed while the screen changes for
+    /// games or sums them up afterwards; <see cref="Gaming"/> is whether the screen changes now.
+    /// </summary>
+    private volatile bool _inGame;
+    /// <summary>When the full-screen state started to differ from <see cref="_inGame"/> (Environment.TickCount64), or -1.</summary>
     private long _gameChangeSince = -1;
+    /// <summary>The game being summed up. Only the display thread touches it.</summary>
+    private GameRecorder? _recorder;
+    /// <summary>The last game's summary, and until when (Environment.TickCount64) the screen shows it.</summary>
+    private volatile GameSummary? _summary;
+    private long _summaryUntil;
+    /// <summary>The sensors the summary reads, whatever the system design shows.</summary>
+    private const SensorNeeds SummaryNeeds = SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory;
 
     /// <param name="newLink">The display to drive. The real one over USB unless given (the simulator passes its own).</param>
     /// <param name="fullScreen">Whether a game fills the PC's screen. Windows is asked unless given (the simulator pretends).</param>
@@ -101,10 +112,20 @@ public sealed class DisplayService : IDisposable
     /// A game has filled the PC's screen for <see cref="GameHoldMs"/>, so the screen shows
     /// <see cref="Settings.GameView"/>. It goes back to the usual views once the game has been out of full screen as long.
     /// </summary>
-    public bool Gaming => _gaming;
+    public bool Gaming => _inGame && _settings.GameView != "off";
 
     /// <summary>How long a game must be in full screen, or out of it, before the screen follows. Alt+Tab is shorter.</summary>
     public int GameHoldMs { get; init; } = 5000;
+
+    /// <summary>
+    /// The shortest game that gets a summary. <see cref="GameSummarySettings.MinMinutes"/> unless given (the
+    /// simulator's games last seconds).
+    /// </summary>
+    public TimeSpan? MinGameLength { get; init; }
+
+    /// <summary>The screen shows the summary of the game that just ended.</summary>
+    public bool ShowingSummary =>
+        _summary is not null && _settings.GameSummary.On && Environment.TickCount64 < Interlocked.Read(ref _summaryUntil);
 
     /// <summary>The view kept on the screen instead of taking turns, as an int (-1 for none) so it can be volatile.</summary>
     private volatile int _held = -1;
@@ -235,16 +256,21 @@ public sealed class DisplayService : IDisposable
     public (ScreenView View, RenderOptions Options, ScreenData Data) Frame(DateTime now)
     {
         Settings s = _settings;
+        GameSummary? summary = ShowingSummary ? _summary : null;
         var data = new ScreenData(
             Sensors.Latest,
             Weather.Latest,
             s.Views.Contains("world") ? WorldClocks.Rows(s.WorldClocks, now, s.Use24h) : [],
-            Media.Latest);
+            Media.Latest,
+            summary);
         Theme theme = Themes.Resolve(s.Theme);
         SystemStyle style = SystemDesigns.Resolve(theme, s.SystemDesign, s.Designs.GetValueOrDefault(s.SystemDesign), s.CustomTiles, s.Alerts.Outline);
-        var options = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _text, style, s.Orientation);
-        ScreenView view = _gaming
+        var options = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _text, style, s.Orientation,
+            s.GameSummary.Items);
+        // A new game comes before the last one's summary; the summary before the usual views.
+        ScreenView view = Gaming
             ? s.GameView == "system" ? ScreenView.System : ScreenView.Clock
+            : summary is not null ? ScreenView.GameSummary
             : ViewFor(s, now, data, HeldView);
         return (view, options, data);
     }
@@ -252,17 +278,26 @@ public sealed class DisplayService : IDisposable
     /// <summary>The id a view has in the settings ("clock", "system"...).</summary>
     public static string ViewId(ScreenView view) => view.ToString().ToLowerInvariant();
 
-    /// <summary>Follows full-screen games, with a hold either way so a quick Alt+Tab does not flip the screen.</summary>
+    /// <summary>
+    /// Follows full-screen games, with a hold either way so a quick Alt+Tab does not flip the screen: while the
+    /// screen changes for games, or sums them up once they are over. The game's own times are when it filled the
+    /// screen and when it left it, not the ends of the holds.
+    /// </summary>
     private void UpdateGaming()
     {
-        if (_settings.GameView == "off")
+        if (_settings.GameView == "off" && !_settings.GameSummary.On)
         {
-            _gaming = false;
+            if (_inGame)
+            {
+                _inGame = false;
+                _recorder = null; // switched off mid-game: no summary
+                ConfigureSensors();
+            }
             _gameChangeSince = -1;
             return;
         }
         bool full = _fullScreen();
-        if (full == _gaming)
+        if (full == _inGame)
         {
             _gameChangeSince = -1;
             return;
@@ -270,9 +305,34 @@ public sealed class DisplayService : IDisposable
         long now = Environment.TickCount64;
         if (_gameChangeSince < 0) _gameChangeSince = now;
         if (now - _gameChangeSince < GameHoldMs) return;
-        _gaming = full;
+        DateTime changedAt = DateTime.Now - TimeSpan.FromMilliseconds(now - _gameChangeSince);
+        _inGame = full;
         _gameChangeSince = -1;
+        if (full)
+        {
+            _recorder = _settings.GameSummary.On ? new GameRecorder(changedAt) : null;
+            Interlocked.Exchange(ref _summaryUntil, 0); // a new game ends the last one's summary
+        }
+        else
+        {
+            EndGame(changedAt);
+        }
+        ConfigureSensors();
         Log.Info(full ? $"full-screen game: showing {_settings.GameView}" : "full-screen game: over");
+    }
+
+    /// <summary>The game is over: its summary goes on the screen, when it was long enough and the sensors saw it.</summary>
+    private void EndGame(DateTime end)
+    {
+        GameRecorder? recorder = _recorder;
+        _recorder = null;
+        GameSummarySettings options = _settings.GameSummary;
+        if (recorder is null || !options.On || recorder.Samples == 0) return;
+        TimeSpan length = end - recorder.Start;
+        if (length < (MinGameLength ?? TimeSpan.FromMinutes(options.MinMinutes))) return;
+        _summary = recorder.Finish(end, Sensors.Limits);
+        Interlocked.Exchange(ref _summaryUntil, Environment.TickCount64 + options.Seconds * 1000L);
+        Log.Info($"full-screen game: summary of {length:h\\:mm\\:ss}, {recorder.Samples} readings");
     }
 
     /// <summary>
@@ -322,11 +382,21 @@ public sealed class DisplayService : IDisposable
         Sensors.AdminWanted = _settings.RunAsAdmin;
         Sensors.Approximate = _settings.ApproxCpuTemp;
         Sensors.Limits = _settings.Alerts;
-        Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles);
-        UpdateSensorPause();
-        Sensors.SetEnabled(_settings.Views.Contains("system") || _settings.GameView == "system");
+        ConfigureSensors();
         Weather.Configure(_settings.Views.Contains("weather"), _settings.WeatherCity);
         Media.SetEnabled(_settings.Views.Contains("music"));
+    }
+
+    /// <summary>
+    /// The sensors run while the system view can show, and during a game that will be summed up: then they also
+    /// read what the summary needs, whatever the design shows.
+    /// </summary>
+    private void ConfigureSensors()
+    {
+        bool summing = _inGame && _settings.GameSummary.On;
+        Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles) | (summing ? SummaryNeeds : SensorNeeds.None);
+        UpdateSensorPause();
+        Sensors.SetEnabled(_settings.Views.Contains("system") || _settings.GameView == "system" || summing);
     }
 
     private void Run()
@@ -458,6 +528,7 @@ public sealed class DisplayService : IDisposable
 
             UpdateGaming();
             DateTime now = DateTime.Now;
+            _recorder?.Add(Sensors.Latest, now);
             // The lowest of what applies: the user's brightness, the night's, and the locked screen's.
             bool night = _settings.IsNight(now);
             if (night != atNight)

@@ -54,6 +54,9 @@ public sealed class Settings
     public string GameView { get; set; } = "off";
     public static readonly string[] GameViewChoices = ["off", "system", "clock"];
 
+    /// <summary>Once a game is over, how long it lasted and how hot the PC got, for a few seconds.</summary>
+    public GameSummarySettings GameSummary { get; set; } = new();
+
     /// <summary>Turn the backlight down to <see cref="NightBrightness"/> between <see cref="NightStart"/> and <see cref="NightEnd"/>.</summary>
     public bool NightDim { get; set; }
     /// <summary>"HH:mm", local time. The night may run past midnight (22:00 to 07:00).</summary>
@@ -176,6 +179,7 @@ public sealed class Settings
         Brightness = Math.Clamp(Brightness, 0, 100);
         if (!LockScreenChoices.Contains(LockScreen)) LockScreen = "dim";
         if (!GameViewChoices.Contains(GameView)) GameView = "off";
+        GameSummary = (GameSummary ?? new GameSummarySettings()).Cleaned();
         if (!Render.Orientations.All.Contains(Orientation)) Orientation = Render.Orientations.Default;
         NightStart = ParseTime(NightStart, 22).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         NightEnd = ParseTime(NightEnd, 7).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);

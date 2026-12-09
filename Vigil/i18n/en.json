@@ -244,6 +244,19 @@
       "TEXT": "Drives this screen without a browser, starts with Windows and also shows your PC's sensors. Close this page while the app uses the screen.",
       "DOWNLOAD": "Download",
       "MORE": "Learn more"
+    },
+    "SUMMARY": {
+      "TITLE": "GAME OVER",
+      "CPU_TEMP_MAX": "CPU MAX",
+      "CPU_TEMP_AVG": "CPU AVG",
+      "CPU_LOAD_AVG": "CPU LOAD",
+      "GPU_TEMP_MAX": "GPU MAX",
+      "GPU_TEMP_AVG": "GPU AVG",
+      "GPU_LOAD_AVG": "GPU LOAD",
+      "POWER_MAX": "PEAK POWER",
+      "RAM_MAX": "PEAK RAM",
+      "VRAM_MAX": "PEAK VRAM",
+      "ALERT_TIME": "IN ALERT"
     }
   }
 }

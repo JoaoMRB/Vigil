@@ -225,6 +225,16 @@ public sealed class MainForm : Form
             case "checkUpdates": s.CheckUpdates = value.GetBoolean(); break;
             case "approxCpuTemp": s.ApproxCpuTemp = value.GetBoolean(); break;
             case "gameView": s.GameView = value.GetString() ?? ""; break;
+            case "gameSummary":
+                // A new object, never changed in place: the display thread may be reading the old one. Normalise cleans it.
+                s.GameSummary = new GameSummarySettings
+                {
+                    On = value.GetProperty("on").GetBoolean(),
+                    Seconds = value.GetProperty("seconds").GetInt32(),
+                    MinMinutes = value.GetProperty("minMinutes").GetInt32(),
+                    Items = Strings(value.GetProperty("items"))
+                };
+                break;
             case "nightDim": s.NightDim = value.GetBoolean(); break;
             case "nightStart": s.NightStart = value.GetString() ?? ""; break;
             case "nightEnd": s.NightEnd = value.GetString() ?? ""; break;
@@ -276,7 +286,7 @@ public sealed class MainForm : Form
         PostSettings();
         SendFrame();
         // The previews follow the theme, the clock font and the design's own colours.
-        if (key is "theme" or "font" or "systemDesign" or "designStyle" or "customTiles" or "orientation") SendThumbs();
+        if (key is "theme" or "font" or "systemDesign" or "designStyle" or "customTiles" or "orientation" or "gameSummary" or "use24h") SendThumbs();
     }
 
     private static string? OptionalString(JsonElement parent, string name) =>
@@ -455,7 +465,11 @@ public sealed class MainForm : Form
         designs = SystemDesigns.Catalog.Select(d => new { id = d.Id }),
         metrics = SystemDesigns.Metrics.Select(m => new { id = m.Id }),
         alertRange = new { min = AlertLimits.MinTemp, max = AlertLimits.MaxTemp },
-        alertDefaults = new AlertLimits()
+        alertDefaults = new AlertLimits(),
+        summaryItems = GameSummaryItems.All,
+        summaryMax = GameSummaryItems.Max,
+        summarySeconds = GameSummarySettings.SecondsChoices,
+        summaryMinutes = GameSummarySettings.MinutesChoices
     };
 
     private object SettingsDto() => new
@@ -471,6 +485,13 @@ public sealed class MainForm : Form
         checkUpdates = _settings.CheckUpdates,
         approxCpuTemp = _settings.ApproxCpuTemp,
         gameView = _settings.GameView,
+        gameSummary = new
+        {
+            on = _settings.GameSummary.On,
+            seconds = _settings.GameSummary.Seconds,
+            minMinutes = _settings.GameSummary.MinMinutes,
+            items = _settings.GameSummary.Items
+        },
         nightDim = _settings.NightDim,
         nightStart = _settings.NightStart,
         nightEnd = _settings.NightEnd,
@@ -585,6 +606,14 @@ public sealed class MainForm : Form
             thumbs.Add(new { id = design.Id, image = "data:image/webp;base64," + Convert.ToBase64String(image.AsSpan()) });
         }
         Post(new { type = "designThumbs", thumbs });
+
+        // The summary after a game, with made-up numbers and the readings chosen, in the current design's colours.
+        SystemStyle current = SystemDesigns.Resolve(theme, s.SystemDesign, s.Designs.GetValueOrDefault(s.SystemDesign), s.CustomTiles);
+        var summaryOptions = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _display.Text, current,
+            s.Orientation, s.GameSummary.Items);
+        _thumbRenderer.Draw(now, summaryOptions, ScreenView.GameSummary, ScreenData.Empty with { Game = GameSummary.Sample });
+        using SKData summary = _thumbRenderer.Bitmap.Encode(SKEncodedImageFormat.Webp, 88);
+        Post(new { type = "summaryThumb", image = "data:image/webp;base64," + Convert.ToBase64String(summary.AsSpan()) });
     }
 
     /// <summary>Draws the frame the display gets and hands it to the page as a PNG.</summary>
@@ -608,6 +637,7 @@ public sealed class MainForm : Form
             next = next is { } n ? DisplayService.ViewId(n.View) : null,
             nextIn = next?.InSeconds ?? 0,
             gaming = _display.Gaming,
+            summary = _display.ShowingSummary && view == ScreenView.GameSummary,
             screenOn = !_display.ScreenOff,
             night = _settings.IsNight(now)
         });

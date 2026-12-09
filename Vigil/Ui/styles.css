@@ -307,6 +307,33 @@ output { color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums
 .update-notes summary:hover { color: var(--text); }
 .update-notes[open] { padding-bottom: 16px; }
 .update-notes .link { margin-top: 10px; }
+
+/* Advanced, at the end of the System card: a summary line like a row, the rows inside as they are elsewhere. */
+.advanced { border-top: 1px solid var(--border); }
+.advanced summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.advanced summary::-webkit-details-marker { display: none; }
+.advanced summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform .15s var(--ease);
+}
+.advanced[open] summary::before { transform: rotate(45deg); }
+.advanced summary:hover { color: var(--text); }
+.advanced summary:focus-visible { outline-offset: -2px; border-radius: var(--radius); }
 .notes { max-height: 240px; overflow-y: auto; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .notes p { margin: 0 0 8px; }
 .notes .notes-heading { margin: 10px 0 4px; color: var(--text); font-weight: 600; }
@@ -502,3 +529,13 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ------------------------------ games ------------------------------ */
+
+/* The summary after a game, drawn with sample numbers: smaller than the main preview, standing when the screen does. */
+.summary-preview { width: 60%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: #000; }
+.summary-preview img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
+.summary-preview img:not([src]) { visibility: hidden; }
+.portrait .summary-preview { width: 40%; }
+.portrait .summary-preview img { aspect-ratio: 2 / 3; }
+.selects { display: flex; flex-direction: column; gap: 8px; }

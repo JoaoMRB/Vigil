@@ -253,6 +253,7 @@ internal static class Program
             "weather" => ScreenView.Weather,
             "world" => ScreenView.World,
             "music" => ScreenView.Music,
+            "summary" => ScreenView.GameSummary,
             _ => ScreenView.Clock
         };
 
@@ -294,7 +295,9 @@ internal static class Program
                 // --tiles cpu-temp,gpu-fan,... : the Custom design's cards, to check each reading.
                 Option(args, "--tiles")?.Split(',') ?? (IReadOnlyList<string>)settings.CustomTiles),
             // --orientation portrait-right : draw upright (the file shows the picture as it looks on the desk).
-            Option(args, "--orientation") ?? settings.Orientation);
+            Option(args, "--orientation") ?? settings.Orientation,
+            // --items cpu-temp-max,power-max,... : what the summary after a game shows (none: "").
+            Option(args, "--items") is { } items ? items.Split(',', StringSplitOptions.RemoveEmptyEntries) : settings.GameSummary.Items);
         using var renderer = new ScreenRenderer();
         // The music view: the track playing now, or a made-up one with --sample (or when nothing plays).
         NowPlaying? music = null;
@@ -306,7 +309,9 @@ internal static class Program
             music = media.Latest;
         }
         if (view == ScreenView.Music) music ??= NowPlaying.Sample;
-        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music));
+        // The summary after a game always uses made-up numbers.
+        GameSummary? game = view == ScreenView.GameSummary ? GameSummary.Sample : null;
+        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game));
         using SKData data = renderer.Bitmap.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(path, data.ToArray());
         return 0;

@@ -244,6 +244,19 @@
       "TEXT": "Comanda este ecrã sem browser, arranca com o Windows e também mostra os sensores do teu PC. Fecha esta página enquanto a app usa o ecrã.",
       "DOWNLOAD": "Descarregar",
       "MORE": "Saber mais"
+    },
+    "SUMMARY": {
+      "TITLE": "FIM DO JOGO",
+      "CPU_TEMP_MAX": "CPU MÁX",
+      "CPU_TEMP_AVG": "CPU MÉDIA",
+      "CPU_LOAD_AVG": "CARGA CPU",
+      "GPU_TEMP_MAX": "GPU MÁX",
+      "GPU_TEMP_AVG": "GPU MÉDIA",
+      "GPU_LOAD_AVG": "CARGA GPU",
+      "POWER_MAX": "POTÊNCIA MÁX",
+      "RAM_MAX": "RAM MÁX",
+      "VRAM_MAX": "VRAM MÁX",
+      "ALERT_TIME": "EM ALERTA"
     }
   }
 }

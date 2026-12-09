@@ -34,6 +34,15 @@ public sealed class ScreenText
 
     public string WorldClocks => Get("SCREEN.LABELS.WORLD_CLOCKS");
 
+    /// <summary>Over the summary after a game: "GAME OVER".</summary>
+    public string GameSummaryTitle => Get("SCREEN.SUMMARY.TITLE");
+
+    /// <summary>"Minutes", short, after a game's length.</summary>
+    public string Minutes => Get("SCREEN.LABELS.MINUTES");
+
+    /// <summary>The label under one of the summary's numbers, by its id ("cpu-temp-max" → "CPU MAX").</summary>
+    public string GameSummaryLabel(string item) => Get($"SCREEN.SUMMARY.{item.ToUpperInvariant().Replace('-', '_')}");
+
     /// <summary>"Clear sky", "Rain"... for a <see cref="WeatherNow.Condition"/>.</summary>
     public string WeatherCondition(string condition) => Get(condition switch
     {

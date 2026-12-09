@@ -244,6 +244,19 @@
       "TEXT": "Controla esta pantalla sin navegador, se inicia con Windows y también muestra los sensores de tu PC. Cierra esta página mientras la app usa la pantalla.",
       "DOWNLOAD": "Descargar",
       "MORE": "Más información"
+    },
+    "SUMMARY": {
+      "TITLE": "FIN DE LA PARTIDA",
+      "CPU_TEMP_MAX": "CPU MÁX",
+      "CPU_TEMP_AVG": "CPU MEDIA",
+      "CPU_LOAD_AVG": "CARGA CPU",
+      "GPU_TEMP_MAX": "GPU MÁX",
+      "GPU_TEMP_AVG": "GPU MEDIA",
+      "GPU_LOAD_AVG": "CARGA GPU",
+      "POWER_MAX": "POTENCIA MÁX",
+      "RAM_MAX": "RAM MÁX",
+      "VRAM_MAX": "VRAM MÁX",
+      "ALERT_TIME": "EN ALERTA"
     }
   }
 }

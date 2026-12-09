@@ -244,6 +244,19 @@
       "TEXT": "Steuert diesen Bildschirm ohne Browser, startet mit Windows und zeigt auch die Sensoren deines PCs. Schließe diese Seite, solange die App den Bildschirm nutzt.",
       "DOWNLOAD": "Herunterladen",
       "MORE": "Mehr erfahren"
+    },
+    "SUMMARY": {
+      "TITLE": "SPIEL VORBEI",
+      "CPU_TEMP_MAX": "CPU MAX",
+      "CPU_TEMP_AVG": "CPU MITTEL",
+      "CPU_LOAD_AVG": "CPU-LAST",
+      "GPU_TEMP_MAX": "GPU MAX",
+      "GPU_TEMP_AVG": "GPU MITTEL",
+      "GPU_LOAD_AVG": "GPU-LAST",
+      "POWER_MAX": "MAX. LEISTUNG",
+      "RAM_MAX": "MAX. RAM",
+      "VRAM_MAX": "MAX. VRAM",
+      "ALERT_TIME": "IM ALARM"
     }
   }
 }

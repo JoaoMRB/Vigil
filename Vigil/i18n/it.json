@@ -244,6 +244,19 @@
       "TEXT": "Comanda questo schermo senza browser, si avvia con Windows e mostra anche i sensori del tuo PC. Chiudi questa pagina mentre l'app usa lo schermo.",
       "DOWNLOAD": "Scarica",
       "MORE": "Scopri di più"
+    },
+    "SUMMARY": {
+      "TITLE": "FINE PARTITA",
+      "CPU_TEMP_MAX": "CPU MAX",
+      "CPU_TEMP_AVG": "CPU MEDIA",
+      "CPU_LOAD_AVG": "CARICO CPU",
+      "GPU_TEMP_MAX": "GPU MAX",
+      "GPU_TEMP_AVG": "GPU MEDIA",
+      "GPU_LOAD_AVG": "CARICO GPU",
+      "POWER_MAX": "POTENZA MAX",
+      "RAM_MAX": "RAM MAX",
+      "VRAM_MAX": "VRAM MAX",
+      "ALERT_TIME": "IN ALLERTA"
     }
   }
 }
