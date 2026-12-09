@@ -107,6 +107,8 @@
 
   "design.minimal.name": "Mínimo",
   "design.minimal.desc": "Tres números grandes y nada más.",
+  "design.monolith.name": "Monolito",
+  "design.monolith.desc": "Un número enorme cada vez: la CPU, la GPU, la memoria y la red, por turnos.",
   "design.panel.name": "Panel completo",
   "design.panel.desc": "Todo a la vez, ordenado en una cuadrícula.",
   "design.gauges.name": "Indicadores",

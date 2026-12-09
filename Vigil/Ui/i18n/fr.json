@@ -107,6 +107,8 @@
 
   "design.minimal.name": "Minimal",
   "design.minimal.desc": "Trois grands nombres et rien d’autre.",
+  "design.monolith.name": "Monolithe",
+  "design.monolith.desc": "Un seul grand nombre à la fois : le CPU, le GPU, la mémoire et le réseau, tour à tour.",
   "design.panel.name": "Panneau complet",
   "design.panel.desc": "Tout à la fois, bien rangé dans une grille.",
   "design.gauges.name": "Jauges",

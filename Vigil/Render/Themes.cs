@@ -7,6 +7,8 @@ public sealed record Glow(SKColor Color, float Alpha, bool TopLeft);
 /// <summary>
 /// Colours of one theme. First written for the AuraTime web app.
 /// </summary>
+/// <param name="Secondary">The system designs' second colour (the GPU); without it, a sky blue.</param>
+/// <param name="Alert">What a reading past its limit turns into; without it, a red.</param>
 public sealed record Theme(
     string Id,
     string Name,
@@ -20,7 +22,9 @@ public sealed record Theme(
     float CardBorderAlpha,
     SKColor[] Primary,
     SKColor Accent,
-    SKColor Muted);
+    SKColor Muted,
+    SKColor? Secondary = null,
+    SKColor? Alert = null);
 
 /// <param name="Monospaced">Every character as wide as a digit: a "°" after a number is drawn closer (see ScreenRenderer.DegreePull).</param>
 public sealed record ClockFont(string Id, string Name, string File, bool Italic, bool Monospaced = false);
@@ -31,7 +35,7 @@ public static class Themes
 
     private static SKColor C(string hex) => SKColor.Parse(hex);
 
-    /// <summary>Vigil's own theme first, in its graphite and silver; then the ones from AuraTime.</summary>
+    /// <summary>Vigil's own themes first: its graphite and silver, then concrete; then the ones from AuraTime.</summary>
     public static readonly Theme[] All =
     [
         new("dark-glass", "Dark Glass", false, 45,
@@ -39,6 +43,14 @@ public static class Themes
             [],
             C("#FFFFFF"), 0.02f, C("#FFFFFF"), 0.05f,
             [C("#FFFFFF")], C("#D4D4D8"), C("#9ca3af")),
+
+        // Raw concrete: one flat grey, graphite text, no glass or glow, and colour only for a reading in alert.
+        new("concrete", "Concrete", true, 160,
+            [C("#a19f9a"), C("#9a9893"), C("#93918c")],
+            [],
+            C("#FFFFFF"), 0.1f, C("#2b2a27"), 0.16f,
+            [C("#1f1f1d")], C("#2b2a27"), C("#3b3a37"),
+            Secondary: C("#55534f"), Alert: C("#a3261b")),
 
         new("emerald-gold", "Emerald Gold", false, 135,
             [C("#052211"), C("#000000"), C("#011409")],

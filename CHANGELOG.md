@@ -4,6 +4,18 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Added
+- Concrete, a theme in one flat concrete grey with graphite text: no glass and no glow, and the only colour is the
+  deep red of a reading in alert.
+- Monolith, a system design with one huge number at a time: the CPU, the GPU, memory and the download take turns
+  every ten seconds, with a hairline for the load and one quiet line under it. A reading past its limit stays on
+  the screen until it is back under.
+
+### Changed
+- The screen updates more smoothly: only the rows that changed are sent, each band as wide as its own changes.
+  Before, a number at the top and another at the bottom sent everything in between every second, and the panel
+  could be seen redrawing it from top to bottom.
+
 ## [0.4.0] - 2026-11-20
 
 ### Changed

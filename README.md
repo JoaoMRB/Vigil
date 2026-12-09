@@ -39,7 +39,7 @@ playing, the weather and clocks around the world. One view, or several taking tu
 Before the PC sleeps the screen turns off, and it comes back by itself when the PC wakes. At night it can turn
 itself down.
 
-**Yours to shape.** Seven designs for the system view, one of them with six cards you fill yourself. Five themes,
+**Yours to shape.** Eight designs for the system view, one of them with six cards you fill yourself. Six themes,
 five clock fonts, your own colours. Stand the screen upright and every view has a layout made for it.
 
 **Private and light.** No account and no telemetry. Vigil only goes online for the weather and to check for updates,
@@ -60,8 +60,8 @@ and you can turn off either one. It waits in the tray and stays out of the way.
 | Dashboard | Custom | Full panel | Gauges |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/images/system-dashboard.webp" alt="Dashboard design" width="200"> | <img src="docs/images/system-custom.webp" alt="Custom design: six cards, each with a reading you pick" width="200"> | <img src="docs/images/system-panel.webp" alt="Full panel design: the CPU and GPU side by side, memory, disk and network under them" width="200"> | <img src="docs/images/system-gauges.webp" alt="Gauges design: two dials for the CPU and the GPU" width="200"> |
-| **Bars** | **Graphs** | **Minimal** | |
-| <img src="docs/images/system-bars.webp" alt="Bars design: a meter per line for the CPU, GPU, memory, video memory, disk and network" width="200"> | <img src="docs/images/system-graphs.webp" alt="Graphs design: the last minutes of CPU load, GPU load and download speed" width="200"> | <img src="docs/images/system-minimal.webp" alt="Minimal design: three big numbers for the CPU, the GPU and the memory" width="200"> | |
+| **Bars** | **Graphs** | **Minimal** | **Monolith** |
+| <img src="docs/images/system-bars.webp" alt="Bars design: a meter per line for the CPU, GPU, memory, video memory, disk and network" width="200"> | <img src="docs/images/system-graphs.webp" alt="Graphs design: the last minutes of CPU load, GPU load and download speed" width="200"> | <img src="docs/images/system-minimal.webp" alt="Minimal design: three big numbers for the CPU, the GPU and the memory" width="200"> | <img src="docs/images/system-monolith.webp" alt="Monolith design: one huge number, the CPU temperature, over a hairline for its load" width="200"> |
 
 ### Standing upright
 
@@ -113,7 +113,7 @@ Your settings are kept.
 - **Five views:** clock; system; weather with the quote of the day; up to three world clocks; and now playing.
   *Now playing* shows the cover, title, artist and progress of anything in Windows' media controls, such as Spotify,
   a browser or the Media Player. It takes its turn only while something plays.
-- **Seven system designs:** Dashboard, Custom, Full panel, Gauges, Bars, Graphs and Minimal. Each one has its own
+- **Eight system designs:** Dashboard, Custom, Full panel, Gauges, Bars, Graphs, Minimal and Monolith. Each one has its own
   colours, and you can change them.
 - **Custom:** six cards. Each card shows one of 23 readings, from the GPU fan and the busiest core to the free space and
   the uptime.
@@ -121,7 +121,7 @@ Your settings are kept.
   own limit (90°, 83° and 65° to start with), and memory, video memory and the system drive count as nearly full from
   90%, 95% and 90%. In Custom and Dashboard the card's border turns too, so you see it from across the room. A reading
   leaves the alert only a few degrees under its limit, so one that wavers around it doesn't flicker.
-- **Themes and fonts:** five themes (Dark Glass, the default, then Emerald Gold, Liquid Glass, Obsidian Platinum, Light Glass), five
+- **Themes and fonts:** six themes (Dark Glass, the default, Concrete, then Emerald Gold, Liquid Glass, Obsidian Platinum, Light Glass), five
   clock fonts (Outfit, Orbitron, Inter, Playfair Display and the monospaced Geist Mono), and a 12 or 24-hour clock.
 - **Any way up:** landscape, upside down, or upright turned either way.
 - **Languages:** the screen, the settings window and the tray menu follow Windows' language: English, Portuguese,

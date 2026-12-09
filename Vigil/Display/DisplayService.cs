@@ -413,6 +413,7 @@ public sealed class DisplayService : IDisposable
         const int pixels = TuringProtocol.ScreenWidth * TuringProtocol.ScreenHeight;
         var current = new ushort[pixels];
         ushort[]? previous = null;
+        var changed = new List<Rect>();
         int brightness = _settings.Brightness;
         bool screenOn = true;
         bool atNight = false;
@@ -488,7 +489,8 @@ public sealed class DisplayService : IDisposable
             if (lockMode == "dim") view = ScreenView.Clock;
             renderer.Draw(now, options, view, data);
             renderer.CopyRgb565(current);
-            if (TuringProtocol.DiffRect(previous, current, TuringProtocol.ScreenWidth, TuringProtocol.ScreenHeight) is { } rect)
+            TuringProtocol.DiffRects(previous, current, TuringProtocol.ScreenWidth, TuringProtocol.ScreenHeight, changed);
+            foreach (Rect rect in changed)
             {
                 link.SendBitmap(current, rect);
             }
