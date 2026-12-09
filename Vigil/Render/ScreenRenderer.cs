@@ -17,7 +17,7 @@ public enum ScreenView
 
 public sealed record RenderOptions(
     Theme Theme, ClockFont Font, bool Use24h, CultureInfo Culture, ScreenText Text, SystemStyle System, string Orientation = "landscape",
-    IReadOnlyList<string>? SummaryItems = null);
+    IReadOnlyList<string>? SummaryItems = null, string CaptureCorner = "top-right");
 
 /// <summary>How the screen stands on the desk, and how far the picture is turned to look upright on it.</summary>
 public static class Orientations
@@ -39,7 +39,8 @@ public static class Orientations
 
 /// <summary>Everything the views show besides the time.</summary>
 public sealed record ScreenData(
-    SystemSnapshot System, WeatherNow? Weather, IReadOnlyList<WorldClockRow> WorldClocks, NowPlaying? Music = null, GameSummary? Game = null)
+    SystemSnapshot System, WeatherNow? Weather, IReadOnlyList<WorldClockRow> WorldClocks, NowPlaying? Music = null, GameSummary? Game = null,
+    CaptureState? Capture = null)
 {
     public static readonly ScreenData Empty = new(SystemSnapshot.Empty, null, []);
 }
@@ -128,6 +129,8 @@ public sealed partial class ScreenRenderer : IDisposable
                 else DrawClock(now, options);
                 break;
         }
+        // Over every view: an app has the microphone or the camera open.
+        if (data.Capture is { Any: true } capture) DrawCaptureWarning(capture, options);
         _canvas.Restore();
     }
 

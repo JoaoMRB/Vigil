@@ -87,16 +87,26 @@ public sealed class DisplayService : IDisposable
         _fullScreen = fullScreen ?? GameDetector.FullScreenAppRunning;
         ConfigureSources();
         _thread = new Thread(Run) { IsBackground = true, Name = "Display" };
+        // Every reading the sensors take goes into the history, whatever asked for it.
+        Sensors.Polled += snapshot => History.Add(snapshot, DateTime.Now);
     }
 
     /// <summary>The PC's sensors. They are only polled while the system view is on.</summary>
     public SystemSensors Sensors { get; } = new();
+
+    /// <summary>How warm the CPU and the GPU usually run, learnt over the months.</summary>
+    public TemperatureHistory History => LazyInitializer.EnsureInitialized(ref _history, () => new TemperatureHistory(KeepFiles));
+
+    private TemperatureHistory? _history;
 
     /// <summary>The weather. Only fetched while the weather view is on and a city is chosen.</summary>
     public WeatherService Weather { get; } = new();
 
     /// <summary>What is playing. Only read while the music view is on.</summary>
     public MediaService Media { get; } = new();
+
+    /// <summary>Whether an app uses the microphone or the camera. Only watched while the warning is on.</summary>
+    public CaptureWatch Capture { get; } = new();
 
     /// <summary>Language of the texts drawn on the screen.</summary>
     public string Language => _text.Language;
@@ -122,6 +132,47 @@ public sealed class DisplayService : IDisposable
     /// simulator's games last seconds).
     /// </summary>
     public TimeSpan? MinGameLength { get; init; }
+
+    /// <summary>The last game's summary and the temperature history are kept in files. Not by the simulator, which leaves no trace.</summary>
+    public bool KeepFiles { get; init; } = true;
+
+    private const string LastGameFile = "last-game.json";
+
+    /// <summary>The summary of the last game long enough for one, whenever it was: shown in the window.</summary>
+    public GameSummary? LastGame
+    {
+        get
+        {
+            // Read from its file the first time it is asked for, whether the display runs or not (the window's
+            // capture never starts it).
+            if (!_lastGameRead)
+            {
+                _lastGame ??= KeepFiles ? DataFiles.Read<GameSummary>(LastGameFile) : null;
+                _lastGameRead = true;
+            }
+            return _lastGame;
+        }
+        private set
+        {
+            _lastGame = value;
+            _lastGameRead = true;
+        }
+    }
+
+    private volatile GameSummary? _lastGame;
+    private volatile bool _lastGameRead;
+
+    /// <summary>Raised on the display thread when a game is over and summed up.</summary>
+    public event Action? LastGameChanged;
+
+    /// <summary>Puts the last game's summary on the screen again, for its seconds.</summary>
+    public void ShowLastGame()
+    {
+        if (LastGame is null) return;
+        _summary = LastGame;
+        Interlocked.Exchange(ref _summaryUntil, Environment.TickCount64 + _settings.GameSummary.Seconds * 1000L);
+        _wake.Set();
+    }
 
     /// <summary>The screen shows the summary of the game that just ended.</summary>
     public bool ShowingSummary =>
@@ -234,6 +285,7 @@ public sealed class DisplayService : IDisposable
     {
         bool screenShows = Status == DisplayStatus.Connected && !_screenOff && !(_locked && _settings.LockScreen != "keep");
         Sensors.Paused = Volatile.Read(ref _windows) == 0 && !screenShows;
+        Capture.Paused = Sensors.Paused;
     }
 
     private int _disposed;
@@ -247,6 +299,8 @@ public sealed class DisplayService : IDisposable
         Sensors.Dispose();
         Weather.Dispose();
         Media.Dispose();
+        Capture.Dispose();
+        _history?.Dispose();
         _stop.Dispose();
         _wake.Dispose();
         _readyToSleep.Dispose();
@@ -262,11 +316,12 @@ public sealed class DisplayService : IDisposable
             Weather.Latest,
             s.Views.Contains("world") ? WorldClocks.Rows(s.WorldClocks, now, s.Use24h) : [],
             Media.Latest,
-            summary);
+            summary,
+            s.Capture.Mic || s.Capture.Camera ? Capture.Latest : null);
         Theme theme = Themes.Resolve(s.Theme);
         SystemStyle style = SystemDesigns.Resolve(theme, s.SystemDesign, s.Designs.GetValueOrDefault(s.SystemDesign), s.CustomTiles, s.Alerts.Outline);
         var options = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _text, style, s.Orientation,
-            s.GameSummary.Items);
+            s.GameSummary.Items, s.Capture.Corner);
         // A new game comes before the last one's summary; the summary before the usual views.
         ScreenView view = Gaming
             ? s.GameView == "system" ? ScreenView.System : ScreenView.Clock
@@ -330,7 +385,9 @@ public sealed class DisplayService : IDisposable
         if (recorder is null || !options.On || recorder.Samples == 0) return;
         TimeSpan length = end - recorder.Start;
         if (length < (MinGameLength ?? TimeSpan.FromMinutes(options.MinMinutes))) return;
-        _summary = recorder.Finish(end, Sensors.Limits);
+        _summary = LastGame = recorder.Finish(end, Sensors.Limits);
+        if (KeepFiles) DataFiles.Write(LastGameFile, LastGame);
+        LastGameChanged?.Invoke();
         Interlocked.Exchange(ref _summaryUntil, Environment.TickCount64 + options.Seconds * 1000L);
         Log.Info($"full-screen game: summary of {length:h\\:mm\\:ss}, {recorder.Samples} readings");
     }
@@ -385,6 +442,7 @@ public sealed class DisplayService : IDisposable
         ConfigureSensors();
         Weather.Configure(_settings.Views.Contains("weather"), _settings.WeatherCity);
         Media.SetEnabled(_settings.Views.Contains("music"));
+        Capture.Configure(_settings.Capture.Mic, _settings.Capture.Camera);
     }
 
     /// <summary>
@@ -557,7 +615,11 @@ public sealed class DisplayService : IDisposable
 
             (ScreenView view, RenderOptions options, ScreenData data) = Frame(now);
             // Locked and dimmed: only the time, nothing about the PC or where you are.
-            if (lockMode == "dim") view = ScreenView.Clock;
+            if (lockMode == "dim")
+            {
+                view = ScreenView.Clock;
+                data = data with { Capture = null };
+            }
             renderer.Draw(now, options, view, data);
             renderer.CopyRgb565(current);
             TuringProtocol.DiffRects(previous, current, TuringProtocol.ScreenWidth, TuringProtocol.ScreenHeight, changed);

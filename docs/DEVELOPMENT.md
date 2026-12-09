@@ -26,6 +26,10 @@ Vigil/
   GameDetector.cs   whether a game fills the screen
   Updater.cs        the daily update check and the silent install
   Settings.cs       the settings file and the start-up entry
+  DataFiles.cs      the other files next to it (last game, temperature history), written the safe way
+  GameSummary.cs    the summary after a game: its settings, the recorder, the numbers
+  TemperatureHistory.cs  daily temperatures by load band, and the "hotter than normal" check
+  CaptureWatch.cs   whether the microphone or the camera is in use (Windows' own record of it)
   Simulator.cs      --simulate and --simulate-test
   Log.cs            the log in %LocalAppData%\Vigil\logs
 installer/          Inno Setup script
@@ -61,13 +65,14 @@ link are refused, and that the same write without `AsUser` would have gone throu
 **`--png`** takes `--view` (clock, system, weather, world, music or summary), `--design`, `--theme`, `--orientation`
 (landscape, landscape-flipped, portrait-right or portrait-left), `--tiles` for the Custom design's cards
 (`cpu-temp,gpu-fan,...`), `--items` for the readings of the summary after a game (`cpu-temp-max,power-max,...`,
-always with made-up numbers) and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
+always with made-up numbers), `--capture mic,muted,cam` with `--corner top-left` for the microphone and camera
+warning, and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
 instead of this PC's, and `--sample-names "CPU,GPU"` names their CPU and GPU.
 
 **`--simulate`** opens a pretend display, with buttons to pull the cable, stall the link, refuse connections, lock
 the PC, put it to sleep and start a full-screen game (one of 10 seconds or more gets its summary after it).
 **`--simulate-test`** runs those cases by itself in about 45 seconds, along with checks of the night dimming, the
-game profile, the summary after a game, the music view's turn and the turned pictures. It exits with 0 when every
+game profile, the summary after a game, the temperature history, the music view's turn and the turned pictures. It exits with 0 when every
 case passes. Neither touches the real display, the start-up entry or the settings file.
 
 **`--update-test`** does everything an update does except run the installer. With `--update-feed`, it reads the

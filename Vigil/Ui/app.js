@@ -66,7 +66,7 @@ function receive(message) {
       sync();
       break;
     case 'status':
-      showStatus(message.state, t(`status.${message.key}`, { detail: message.detail }));
+      showStatus(message.state, t(`status.${message.key}`, { detail: message.detail }), message.key);
       break;
     case 'frame':
       $('preview').src = message.png;
@@ -87,8 +87,14 @@ function receive(message) {
     case 'update':
       showUpdate(message);
       break;
+    case 'history':
+      showHistory(message);
+      break;
     case 'summaryThumb':
       $('summary-thumb').src = message.image;
+      // The last real game, or the sample until there is one.
+      $('summary-hint').textContent = message.last ? t('games.lastGame', { date: message.last }) : t('games.previewHint');
+      $('summary-replay').hidden = !message.last;
       break;
     case 'designThumbs':
       for (const thumb of message.thumbs) {
@@ -434,9 +440,310 @@ function build() {
   }
 
   buildSummary();
+  buildCapture();
+  buildHistory();
+  buildGuide();
+  buildTabs();
   buildDesigns();
   buildAlerts();
   buildCitySearch();
+}
+
+/* ------------------------------ tabs ------------------------------ */
+
+/** Shows the cards of one tab (data-tab) and marks its button. */
+function showTab(id) {
+  for (const tab of document.querySelectorAll('#tabs [role="tab"]')) {
+    const on = tab.dataset.tab === id;
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+  }
+  for (const card of document.querySelectorAll('.panel > .card[data-tab]')) card.classList.toggle('off-tab', card.dataset.tab !== id);
+  document.querySelector('.panel').scrollTop = 0;
+  if (id === 'health') send({ type: 'history' });
+}
+
+/** Tabs with one tab stop and arrow keys between them (WAI-ARIA tabs pattern). */
+function buildTabs() {
+  const tabs = [...document.querySelectorAll('#tabs [role="tab"]')];
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => showTab(tab.dataset.tab));
+    tab.addEventListener('keydown', event => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = tabs[(index + step + tabs.length) % tabs.length];
+      next.focus();
+      showTab(next.dataset.tab);
+    });
+  });
+  showTab('screen');
+}
+
+/* ------------------------------ first-run guide ------------------------------ */
+
+let guideStep = 0;
+let statusState = 'starting';
+let markGuideTheme = () => {};
+
+function buildGuide() {
+  const views = $('guide-views');
+  views.replaceChildren();
+  for (const view of model.views) {
+    const chip = el('button', { class: 'guide-view', type: 'button', 'aria-pressed': 'false', 'data-view': view.id }, [
+      el('strong', { text: t(`view.${view.id}.name`) }),
+      el('span', { text: t(`view.${view.id}.desc`) })
+    ]);
+    chip.addEventListener('click', () => {
+      const on = chip.getAttribute('aria-pressed') !== 'true';
+      const next = model.views.map(v => v.id).filter(id => (id === view.id ? on : settings.views.includes(id)));
+      if (next.length === 0) return; // at least one view stays on
+      set('views', next);
+      sync();
+    });
+    views.append(chip);
+  }
+  markGuideTheme = radioGroup($('guide-themes'), model.themes.map(theme => ({ ...theme, value: theme.id })),
+    value => { set('theme', value); markGuideTheme(value); markTheme(value); },
+    (button, theme) => {
+      button.className = 'swatch';
+      button.setAttribute('aria-label', theme.name);
+      button.append(
+        el('span', { class: 'swatch-chip', style: { background: `linear-gradient(${theme.angle}deg, ${theme.stops.join(', ')})`, '--chip-accent': theme.accent } }),
+        el('span', { class: 'swatch-name', text: theme.name })
+      );
+    });
+
+  $('guide-next').addEventListener('click', () => (guideStep === 2 ? closeGuide() : showGuideStep(guideStep + 1)));
+  $('guide-back').addEventListener('click', () => showGuideStep(guideStep - 1));
+  $('guide-skip').addEventListener('click', closeGuide);
+  // Escape closes it like Skip does, and counts as seen.
+  $('guide').addEventListener('cancel', event => { event.preventDefault(); closeGuide(); });
+  $('status-help').addEventListener('click', () => showGuide(0));
+  if (!settings.guideDone) showGuide(0);
+}
+
+function showGuide(step) {
+  showGuideStep(step);
+  if (!$('guide').open) $('guide').showModal();
+}
+
+function closeGuide() {
+  $('guide').close();
+  if (!settings.guideDone) set('guideDone', true);
+}
+
+function showGuideStep(step) {
+  guideStep = step;
+  for (const page of document.querySelectorAll('.guide-page')) page.hidden = Number(page.dataset.step) !== step;
+  $('guide-step').textContent = t('guide.step', { n: step + 1, of: 3 });
+  $('guide-back').hidden = step === 0;
+  $('guide-next').textContent = t(step === 2 ? 'guide.done' : 'guide.next');
+  syncGuide();
+}
+
+/** Follows the settings and the screen's status while the guide is open. */
+function syncGuide() {
+  for (const chip of document.querySelectorAll('.guide-view')) chip.setAttribute('aria-pressed', String(settings.views.includes(chip.dataset.view)));
+  markGuideTheme(settings.theme);
+  $('guide-status').textContent = $('status-text').textContent;
+  $('guide-status').dataset.state = statusState;
+  $('guide-help-notFound').hidden = statusState !== 'notFound';
+  $('guide-help-busy').hidden = statusState !== 'busy';
+}
+
+/* ------------------------------ temperature history ------------------------------ */
+
+// The two series, in a fixed order and colour (validated for colour blindness against the card's surface).
+const HISTORY_SERIES = [
+  { id: 'cpu', label: 'CPU', color: '#338ced' },
+  { id: 'gpu', label: 'GPU', color: '#e76624' }
+];
+let history = null;
+let clearArmed = 0;
+
+function buildHistory() {
+  bindSwitch($('hotter'), on => set('hotterWarning', on));
+  $('history-cleaned').addEventListener('click', () => {
+    send({ type: 'historyCleaned' });
+    $('history-cleaned').dataset.state = 'done';
+  });
+  // Deleting cannot be undone: the first press asks, a second one within a few seconds deletes.
+  $('history-clear').addEventListener('click', () => {
+    const button = $('history-clear');
+    if (Date.now() < clearArmed) {
+      clearArmed = 0;
+      button.textContent = t('history.clearButton');
+      delete button.dataset.state;
+      send({ type: 'historyClear' });
+      return;
+    }
+    clearArmed = Date.now() + 4000;
+    button.textContent = t('history.clearConfirm');
+    button.dataset.state = 'failed';
+    setTimeout(() => {
+      if (clearArmed && Date.now() >= clearArmed) {
+        clearArmed = 0;
+        button.textContent = t('history.clearButton');
+        delete button.dataset.state;
+      }
+    }, 4100);
+  });
+}
+
+function monthName(month, style) {
+  const [year, m] = month.split('-').map(Number);
+  return new Date(year, m - 1, 1).toLocaleDateString(document.documentElement.lang, style);
+}
+
+function degrees(value) {
+  return new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 0 }).format(value) + ' °C';
+}
+
+function signedDegrees(value) {
+  return new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value) + ' °C';
+}
+
+function showHistory(message) {
+  history = message;
+  const months = message.months;
+  const known = months.some(m => m.cpu != null || m.gpu != null);
+  const kb = Math.max(message.size / 1024, message.size ? 0.1 : 0);
+  $('history-size').textContent = t('history.size', {
+    size: new Intl.NumberFormat(document.documentElement.lang, { style: 'unit', unit: 'kilobyte', maximumFractionDigits: kb < 10 ? 1 : 0 }).format(kb)
+  });
+  $('history-clear').disabled = message.days === 0;
+
+  // What it says now: nothing yet, still learning, or how it compares with the weeks before.
+  const parts = HISTORY_SERIES.map(s => ({ ...s, now: message[s.id] })).filter(s => s.now);
+  const status = $('history-status');
+  delete status.dataset.state;
+  if (message.days === 0) {
+    status.textContent = t('history.empty');
+  } else if (parts.length === 0) {
+    status.textContent = t('history.learning', { days: message.days });
+  } else {
+    const hottest = parts.reduce((a, b) => (b.now.degrees > a.now.degrees ? b : a));
+    if (hottest.now.degrees >= 8) {
+      status.textContent = t('history.hotter', { part: hottest.label, degrees: degrees(hottest.now.degrees) });
+      status.dataset.state = 'warn';
+    } else {
+      status.textContent = t('history.normal', { compare: parts.map(p => `${p.label} ${signedDegrees(p.now.degrees)}`).join(', ') });
+    }
+  }
+
+  $('history-chart').hidden = !known;
+  $('history-table-wrap').hidden = !known;
+  if (known) drawHistory();
+}
+
+/** A line per part over the last twelve months, a dashed mark where the PC was cleaned, a tip on hover. */
+function drawHistory() {
+  const months = history.months;
+  const W = 460, H = 170, left = 34, right = 34, top = 10, bottom = 24;
+  const values = months.flatMap(m => [m.cpu, m.gpu]).filter(v => v != null);
+  let low = Math.floor((Math.min(...values) - 3) / 5) * 5, high = Math.ceil((Math.max(...values) + 3) / 5) * 5;
+  if (high - low < 20) high = low + 20;
+  if ((high - low) % 10) high += 5; // the middle line on a whole degree
+  const x = i => left + (i * (W - left - right)) / (months.length - 1);
+  const y = v => top + ((high - v) * (H - top - bottom)) / (high - low);
+  const svg = [];
+  svg.push(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('history.title')}">`);
+  // Recessive grid: three lines, their degrees on the left.
+  for (let i = 0; i <= 2; i++) {
+    const v = low + ((high - low) * i) / 2;
+    svg.push(`<line class="grid" x1="${left}" x2="${W - right}" y1="${y(v)}" y2="${y(v)}"/>`);
+    svg.push(`<text class="axis" x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}°</text>`);
+  }
+  months.forEach((m, i) => {
+    svg.push(`<text class="axis" x="${x(i)}" y="${H - 6}" text-anchor="middle">${monthName(m.month, { month: 'narrow' })}</text>`);
+  });
+  // The cleanings, by month.
+  const cleanedMonths = new Set(history.cleaned.map(day => day.slice(0, 7)));
+  months.forEach((m, i) => {
+    if (cleanedMonths.has(m.month)) svg.push(`<line class="cleaned" x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${H - bottom}"/>`);
+  });
+  for (const series of HISTORY_SERIES) {
+    // A gap where a month is unknown, never a line drawn across it.
+    let path = '', pen = false, last = null;
+    months.forEach((m, i) => {
+      const v = m[series.id];
+      if (v == null) { pen = false; return; }
+      path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true;
+      last = i;
+    });
+    if (last == null) continue;
+    svg.push(`<path d="${path}" fill="none" stroke="${series.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    months.forEach((m, i) => {
+      if (m[series.id] != null) svg.push(`<circle cx="${x(i)}" cy="${y(m[series.id])}" r="4" fill="${series.color}" stroke="var(--surface)" stroke-width="2"/>`);
+    });
+    // Named at its end, so the colour is never the only thing that tells the two apart.
+    svg.push(`<text class="label" x="${x(last) + 8}" y="${y(months[last][series.id]) + 4}">${series.label}</text>`);
+  }
+  svg.push(`<line class="cross" id="history-cross" x1="0" x2="0" y1="${top}" y2="${H - bottom}" visibility="hidden"/>`);
+  // One hit area per month, as wide as its column.
+  months.forEach((m, i) => {
+    const w = (W - left - right) / (months.length - 1);
+    svg.push(`<rect class="hit" data-index="${i}" x="${x(i) - w / 2}" y="0" width="${w}" height="${H}"/>`);
+  });
+  svg.push('</svg>');
+  $('history-plot').innerHTML = svg.join('');
+
+  const usual = band => (band < 0 ? '' : t('history.band', { from: band * 10, to: band * 10 + 10 }));
+  $('history-legend').innerHTML = HISTORY_SERIES.map(s =>
+    `<span><i style="background:${s.color}"></i>${s.label} <small>${usual(history[s.id + 'Band'])}</small></span>`).join('') +
+    (cleanedMonths.size ? `<span><i class="dash"></i>${t('history.cleanedMark')}</span>` : '');
+
+  const tip = $('history-tip'), cross = $('history-cross'), plot = $('history-plot');
+  for (const hit of plot.querySelectorAll('.hit')) {
+    hit.addEventListener('mouseenter', () => {
+      const i = Number(hit.dataset.index), m = months[i];
+      cross.setAttribute('x1', x(i));
+      cross.setAttribute('x2', x(i));
+      cross.setAttribute('visibility', 'visible');
+      const rows = HISTORY_SERIES.map(s =>
+        `<span><i style="background:${s.color}"></i>${s.label}<b>${m[s.id] == null ? '–' : degrees(m[s.id])}</b></span>`).join('');
+      tip.innerHTML = `<strong>${monthName(m.month, { month: 'long', year: 'numeric' })}</strong>${rows}` +
+        (cleanedMonths.has(m.month) ? `<em>${t('history.cleanedMark')}</em>` : '');
+      tip.hidden = false;
+      const box = plot.getBoundingClientRect();
+      const px = (x(i) / W) * box.width;
+      tip.style.left = `${Math.min(Math.max(px - tip.offsetWidth / 2, 0), box.width - tip.offsetWidth)}px`;
+    });
+  }
+  plot.onmouseleave = () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+
+  // The same numbers as a table, for whoever reads better that way (or with a screen reader).
+  $('history-table').innerHTML = `<thead><tr><th>${t('history.month')}</th>${HISTORY_SERIES.map(s => `<th>${s.label}</th>`).join('')}</tr></thead><tbody>` +
+    months.filter(m => m.cpu != null || m.gpu != null).map(m =>
+      `<tr><td>${monthName(m.month, { month: 'long', year: 'numeric' })}</td>${HISTORY_SERIES.map(s => `<td>${m[s.id] == null ? '–' : degrees(m[s.id])}</td>`).join('')}</tr>`).join('') +
+    '</tbody>';
+}
+
+/* ------------------------------ microphone and camera ------------------------------ */
+
+/** Sends the warning's settings with one part changed. */
+function setCapture(patch) {
+  set('capture', { ...settings.capture, ...patch });
+  syncCapture();
+}
+
+function buildCapture() {
+  bindSwitch($('capture-mic'), mic => setCapture({ mic }));
+  bindSwitch($('capture-camera'), camera => setCapture({ camera }));
+  const corner = $('capture-corner');
+  corner.replaceChildren(...model.captureCorners.map(id => el('option', { value: id, text: t(`capture.corner.${id}`) })));
+  corner.addEventListener('change', () => setCapture({ corner: corner.value }));
+}
+
+function syncCapture() {
+  const capture = settings.capture;
+  setSwitch($('capture-mic'), capture.mic);
+  setSwitch($('capture-camera'), capture.camera);
+  $('capture-corner').value = capture.corner;
+  // Neither watched: no warning, so no corner for it.
+  $('capture-corner-field').hidden = !capture.mic && !capture.camera;
 }
 
 /* ------------------------------ summary after a game ------------------------------ */
@@ -449,6 +756,7 @@ function setSummary(patch) {
 
 function buildSummary() {
   bindSwitch($('summary'), on => setSummary({ on }));
+  $('summary-replay').addEventListener('click', () => send({ type: 'replaySummary' }));
   markSummarySeconds = radioGroup($('summary-seconds'),
     model.summarySeconds.map(s => ({ value: s, label: t('views.secondsValue', { n: s }) })),
     value => setSummary({ seconds: value }), (button, option) => { button.textContent = option.label; });
@@ -515,6 +823,7 @@ function sync() {
   setSwitch($('use24h'), settings.use24h);
   setSwitch($('updates'), settings.checkUpdates);
   setSwitch($('approx'), settings.approxCpuTemp);
+  setSwitch($('hotter'), settings.hotterWarning);
   $('orientation').value = settings.orientation;
   document.body.classList.toggle('portrait', settings.orientation.startsWith('portrait'));
   for (const img of [$('preview'), $('summary-thumb'), ...document.querySelectorAll('.design-thumb')]) {
@@ -531,6 +840,8 @@ function sync() {
   markLock(settings.lockScreen);
   markGame(settings.gameView);
   syncSummary();
+  syncCapture();
+  if ($('guide').open) syncGuide();
   syncDesign();
   syncAlerts();
 
@@ -696,9 +1007,13 @@ function syncDesign() {
 
 /* ------------------------------ status and preview ------------------------------ */
 
-function showStatus(state, text) {
+function showStatus(state, text, key = state) {
   $('status').dataset.state = state;
   $('status-text').textContent = text;
+  statusState = key;
+  // Help with the screen, while it cannot be reached.
+  $('status-help').hidden = key !== 'notFound' && key !== 'busy';
+  if ($('guide').open) syncGuide();
 }
 
 /* ------------------------------ quick controls ------------------------------ */

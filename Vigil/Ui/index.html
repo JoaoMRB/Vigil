@@ -22,9 +22,12 @@
       </svg>
       <span>Vigil</span>
     </div>
+    <div class="head-end">
+    <button class="button status-help" type="button" id="status-help" hidden data-i18n="guide.help">Help</button>
     <div class="status" id="status" data-state="starting" role="status" aria-live="polite">
       <span class="dot" aria-hidden="true"></span>
       <span id="status-text" data-i18n="status.starting">Starting…</span>
+    </div>
     </div>
   </header>
 
@@ -82,10 +85,18 @@
         </details>
       </section>
 
-      <section class="card" aria-labelledby="views-title">
+      <!-- The cards go by tab (data-tab); showTab in app.js shows one tab's at a time. -->
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Settings" data-i18n-attr="aria-label=tabs.label">
+        <button role="tab" id="tab-screen" data-tab="screen" aria-selected="true" data-i18n="tabs.screen">Screen</button>
+        <button role="tab" id="tab-look" data-tab="look" aria-selected="false" tabindex="-1" data-i18n="tabs.look">Look</button>
+        <button role="tab" id="tab-health" data-tab="health" aria-selected="false" tabindex="-1" data-i18n="tabs.health">Health</button>
+        <button role="tab" id="tab-system" data-tab="system" aria-selected="false" tabindex="-1" data-i18n="tabs.system">System</button>
+      </nav>
+
+      <section class="card" data-tab="screen" aria-labelledby="views-title">
         <header class="card-head">
           <h2 id="views-title" data-i18n="views.title">Views</h2>
-          <p data-i18n="views.desc">What takes turns on the screen. A view's own settings show further down once it is on.</p>
+          <p data-i18n="views.desc">What takes turns on the screen. A view's own settings appear once it is on.</p>
         </header>
         <div id="views"></div>
         <div class="row">
@@ -94,7 +105,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="games-title">
+      <section class="card" data-tab="screen" aria-labelledby="games-title">
         <header class="card-head">
           <h2 id="games-title" data-i18n="games.title">Games</h2>
           <p data-i18n="games.desc">What the screen does while a game fills the PC's screen, and once it is over. A full-screen video counts too.</p>
@@ -116,7 +127,10 @@
             <div class="summary-preview">
               <img id="summary-thumb" width="480" height="320" alt="Preview of the summary, with sample numbers" data-i18n-attr="alt=games.previewAlt">
             </div>
-            <p class="hint" data-i18n="games.previewHint">With sample numbers, in the colours of the system design.</p>
+            <div class="field-head">
+              <p class="hint" id="summary-hint" data-i18n="games.previewHint">With sample numbers, in the colours of the system design.</p>
+              <button class="button" type="button" id="summary-replay" hidden data-i18n="games.replay">Show on the screen</button>
+            </div>
           </div>
           <div class="field">
             <span class="field-label" id="summary-items-label" data-i18n="games.items">What it shows, left to right</span>
@@ -134,7 +148,31 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="look-title">
+      <section class="card" data-tab="screen" aria-labelledby="capture-title">
+        <header class="card-head">
+          <h2 id="capture-title" data-i18n="capture.title">Microphone and camera</h2>
+          <p data-i18n="capture.desc">A warning in a corner, over every view, while an app uses them.</p>
+        </header>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" id="capture-mic-label" data-i18n="capture.mic">Microphone</span>
+            <span class="row-desc" id="capture-mic-desc" data-i18n="capture.micDesc">Muted in Windows, it shows struck through. A mute inside the app itself, as in Discord or Teams, can't be seen.</span>
+          </span>
+          <button class="switch" id="capture-mic" role="switch" aria-labelledby="capture-mic-label" aria-describedby="capture-mic-desc"></button>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" id="capture-camera-label" data-i18n="capture.camera">Camera</span>
+          </span>
+          <button class="switch" id="capture-camera" role="switch" aria-labelledby="capture-camera-label"></button>
+        </div>
+        <div class="field" id="capture-corner-field">
+          <label class="field-label" for="capture-corner" data-i18n="capture.corner">Corner</label>
+          <select class="select" id="capture-corner"></select>
+        </div>
+      </section>
+
+      <section class="card" data-tab="look" aria-labelledby="look-title">
         <header class="card-head">
           <h2 id="look-title" data-i18n="look.title">Appearance</h2>
           <p data-i18n="look.desc">How the screen looks.</p>
@@ -184,7 +222,7 @@
       </section>
 
       <!-- A view's own cards show only while it is on (sync in app.js), so a first look is short. -->
-      <section class="card" id="design-card" aria-labelledby="design-title">
+      <section class="card" id="design-card" data-tab="look" aria-labelledby="design-title">
         <header class="card-head">
           <h2 id="design-title" data-i18n="design.title">System screen</h2>
           <p data-i18n="design.desc">How the system view looks. The previews use sample numbers.</p>
@@ -218,7 +256,7 @@
         </div>
       </section>
 
-      <section class="card" id="alerts-card" aria-labelledby="alerts-title">
+      <section class="card" id="alerts-card" data-tab="health" aria-labelledby="alerts-title">
         <header class="card-head">
           <h2 id="alerts-title" data-i18n="alerts.title">Alerts</h2>
           <p data-i18n="alerts.desc">When a reading counts as too high. It then takes the design's Alert colour.</p>
@@ -260,7 +298,47 @@
         </div>
       </section>
 
-      <section class="card" id="weather-card" aria-labelledby="weather-title">
+      <section class="card" id="history-card" data-tab="health" aria-labelledby="history-title">
+        <header class="card-head">
+          <h2 id="history-title" data-i18n="history.title">Temperature history</h2>
+          <p data-i18n="history.desc">How warm the CPU and the GPU run at their usual load, month by month. Learnt while the sensors are read; it stays on this PC.</p>
+        </header>
+        <div class="field">
+          <p class="history-status" id="history-status" role="status"></p>
+          <figure class="history-chart" id="history-chart" hidden>
+            <div class="history-legend" id="history-legend"></div>
+            <div class="history-plot" id="history-plot"></div>
+            <div class="history-tip" id="history-tip" hidden></div>
+          </figure>
+          <details class="history-table" id="history-table-wrap" hidden>
+            <summary data-i18n="history.table">See as a table</summary>
+            <table id="history-table"></table>
+          </details>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" id="hotter-label" data-i18n="history.warn">Warn when hotter than normal</span>
+            <span class="row-desc" id="hotter-desc" data-i18n="history.warnDesc">A notification when a part runs 8 °C warmer than it used to at the same load, for a week: dust in the fans, dried paste. At most once a week.</span>
+          </span>
+          <button class="switch" id="hotter" role="switch" aria-labelledby="hotter-label" aria-describedby="hotter-desc"></button>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" data-i18n="history.cleaned">I cleaned the PC</span>
+            <span class="row-desc" id="history-cleaned-desc" data-i18n="history.cleanedDesc">Marks today on the chart, and compares from now on with the PC after the cleaning.</span>
+          </span>
+          <button class="button" type="button" id="history-cleaned" aria-describedby="history-cleaned-desc" data-i18n="history.cleanedButton">Mark today</button>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" data-i18n="history.clear">Delete the history</span>
+            <span class="row-desc" id="history-size"></span>
+          </span>
+          <button class="button" type="button" id="history-clear" data-i18n="history.clearButton">Delete</button>
+        </div>
+      </section>
+
+      <section class="card" id="weather-card" data-tab="screen" aria-labelledby="weather-title">
         <header class="card-head">
           <h2 id="weather-title" data-i18n="weather.title">Weather</h2>
           <p data-i18n="weather.desc">For the weather view. Updated every 30 minutes from Open-Meteo.</p>
@@ -281,7 +359,7 @@
         </div>
       </section>
 
-      <section class="card" id="world-card" aria-labelledby="world-title">
+      <section class="card" id="world-card" data-tab="screen" aria-labelledby="world-title">
         <header class="card-head">
           <h2 id="world-title" data-i18n="world.title">World clocks</h2>
           <p data-i18n="world.desc">Up to three cities, top to bottom.</p>
@@ -289,7 +367,7 @@
         <div class="field stack" id="world"></div>
       </section>
 
-      <section class="card" aria-labelledby="system-title">
+      <section class="card" data-tab="system" aria-labelledby="system-title">
         <header class="card-head">
           <h2 id="system-title" data-i18n="system.title">System</h2>
           <p data-i18n="system.desc">How Vigil runs on this PC.</p>
@@ -342,5 +420,46 @@
       </section>
     </div>
   </main>
+
+  <!-- The first-run guide (showGuide in app.js): three steps, any of them skipped; opened again by the status's Help. -->
+  <dialog class="guide" id="guide" aria-labelledby="guide-title">
+    <div class="guide-head">
+      <span class="guide-step" id="guide-step"></span>
+      <button class="guide-skip" type="button" id="guide-skip" data-i18n="guide.skip">Skip</button>
+    </div>
+    <section class="guide-page" data-step="0">
+      <h2 id="guide-title" data-i18n="guide.connect.title">Plug in the screen</h2>
+      <p data-i18n="guide.connect.desc">Connect the little screen to the PC with its USB cable. Vigil finds it on its own, and shows the picture on the left.</p>
+      <p class="guide-status" id="guide-status"></p>
+      <div class="guide-help" id="guide-help-notFound" hidden>
+        <strong data-i18n="guide.notFound.title">Not found yet?</strong>
+        <ul>
+          <li data-i18n="guide.notFound.cable">Use a USB cable that carries data: some only charge. The one that came with the screen does.</li>
+          <li data-i18n="guide.notFound.port">Try another USB port, straight on the PC rather than on a hub.</li>
+          <li data-i18n="guide.notFound.wait">Give it a few seconds after plugging in: Vigil looks again by itself.</li>
+        </ul>
+      </div>
+      <div class="guide-help" id="guide-help-busy" hidden>
+        <strong data-i18n="guide.busy.title">Another program holds the screen</strong>
+        <ul>
+          <li data-i18n="guide.busy.close">Close the screen maker's own app (look in the tray, by the clock). Vigil connects by itself once it is free.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="guide-page" data-step="1" hidden>
+      <h2 data-i18n="guide.views.title">Choose what it shows</h2>
+      <p data-i18n="guide.views.desc">The views on take turns on the screen. You can change this any time under Screen.</p>
+      <div class="guide-views" id="guide-views"></div>
+    </section>
+    <section class="guide-page" data-step="2" hidden>
+      <h2 data-i18n="guide.theme.title">Pick a theme</h2>
+      <p data-i18n="guide.theme.desc">The colours of the screen. Under Look there is more: the clock's font and the system view's design.</p>
+      <div class="swatches" id="guide-themes" role="radiogroup" aria-labelledby="guide-title"></div>
+    </section>
+    <div class="guide-foot">
+      <button class="button" type="button" id="guide-back" data-i18n="guide.back">Back</button>
+      <button class="button primary" type="button" id="guide-next"></button>
+    </div>
+  </dialog>
 </body>
 </html>

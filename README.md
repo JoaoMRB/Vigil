@@ -72,14 +72,15 @@ and you can turn off either one. It waits in the tray and stays out of the way.
 ### The settings window
 
 <p align="center">
-  <img src="docs/images/app-window.webp" alt="Vigil's settings window: a live preview of the screen on the left, the views and their options on the right" width="720">
+  <img src="docs/images/app-window.webp" alt="Vigil's settings window: a live preview of the screen on the left; on the right, the Screen, Look, Health and System tabs, with the views and their options" width="720">
 </p>
 
 The preview on the left is the exact picture sent to the screen, refreshed every second. Under it are the quick
 controls: pick a view to keep it on the screen instead of the views taking turns, set the brightness, or turn the
-screen off for now. Every change shows on the screen at once, and there is nothing to save. A view's own settings
-show only while it is on, so with just the clock the window stays short; the rarely needed ones wait under
-*Advanced*.
+screen off for now. Every change shows on the screen at once, and there is nothing to save. On the right, four
+tabs: *Screen*, *Look*, *Health* and *System*. A view's own settings show only while it is on, so with just the clock
+the window stays short; the rarely needed ones wait under *Advanced*. On the first run, a short guide walks through
+plugging the screen in, the views and a theme.
 
 ## Getting started
 
@@ -140,6 +141,12 @@ Your settings are kept.
   and up to four readings you pick: the highest or average CPU and GPU temperatures and loads, the highest power,
   memory or video memory, and the time a temperature spent past its limit. You choose how long it stays, the
   shortest game it follows (5 to 30 minutes), or switch it off. A full-screen video counts as a game too.
+- **Microphone and camera:** while an app uses the microphone or the camera, a small *MIC* or *CAM* pill shows in
+  a corner of the screen, so a call or a recording you forgot about can't go unnoticed. A muted microphone shows
+  struck through.
+- **Hotter than normal:** Vigil learns how warm the CPU and the GPU usually run at each load. When one runs clearly
+  warmer than it used to for a week (dust in the fans, dried thermal paste), a notification says so. The *Health*
+  tab charts the last twelve months; mark the day you cleaned the PC, or delete the history.
 - **Night:** between two times you set, the backlight goes down.
 - **Unplugged:** Vigil notices the moment the cable comes out, and draws again as soon as it goes back in.
 - **Start with Windows:** Vigil waits in the tray. You can switch this in Vigil, or under *Startup apps* in Task
@@ -197,7 +204,9 @@ project, and isn't affiliated with the makers of these screens.
 | The app's name and version | Once a day | GitHub | *Check for updates*, under System |
 
 That is all. There are no analytics, no telemetry and no account. Your settings stay in
-`%AppData%\Vigil\settings.json`. What's playing is read on the PC, and it is never sent or logged.
+`%AppData%\Vigil\settings.json`, next to the last game's summary and the temperature history, which you can delete
+from the *Health* tab. What's playing, and whether the microphone or the camera is in use, is read on the PC and never
+sent or logged.
 
 Vigil also keeps a small log of what it did and the errors it met, in `%LocalAppData%\Vigil\logs`. The log stays on
 your PC and stays under about 0.5 MB. It holds no city and no readings, and your user name is taken out of any path

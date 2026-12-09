@@ -141,6 +141,9 @@ public sealed class SystemSensors : IDisposable
 
     public SystemSnapshot Latest { get; private set; } = SystemSnapshot.Empty;
 
+    /// <summary>Raised on the sensors' own thread after every reading (the temperature history keeps them).</summary>
+    public event Action<SystemSnapshot>? Polled;
+
     private volatile SensorNeeds _needs = SensorNeeds.All;
     private SensorNeeds _polledNeeds = SensorNeeds.None;
     private int _driveTick;
@@ -318,6 +321,7 @@ public sealed class SystemSensors : IDisposable
             {
                 History = new SystemHistory(_cpuLoad.ToArray(), _gpuLoad.ToArray(), _cpuTemp.ToArray(), _gpuTemp.ToArray(), _netDown.ToArray(), _netUp.ToArray())
             };
+            Polled?.Invoke(Latest);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

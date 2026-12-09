@@ -297,7 +297,9 @@ internal static class Program
             // --orientation portrait-right : draw upright (the file shows the picture as it looks on the desk).
             Option(args, "--orientation") ?? settings.Orientation,
             // --items cpu-temp-max,power-max,... : what the summary after a game shows (none: "").
-            Option(args, "--items") is { } items ? items.Split(',', StringSplitOptions.RemoveEmptyEntries) : settings.GameSummary.Items);
+            Option(args, "--items") is { } items ? items.Split(',', StringSplitOptions.RemoveEmptyEntries) : settings.GameSummary.Items,
+            // --corner bottom-left : where the microphone and camera warning sits.
+            Option(args, "--corner") ?? settings.Capture.Corner);
         using var renderer = new ScreenRenderer();
         // The music view: the track playing now, or a made-up one with --sample (or when nothing plays).
         NowPlaying? music = null;
@@ -311,7 +313,10 @@ internal static class Program
         if (view == ScreenView.Music) music ??= NowPlaying.Sample;
         // The summary after a game always uses made-up numbers.
         GameSummary? game = view == ScreenView.GameSummary ? GameSummary.Sample : null;
-        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game));
+        // --capture mic,muted,cam : the microphone (muted or not) and the camera in use, to draw the warning.
+        string[] capture = Option(args, "--capture")?.Split(',') ?? [];
+        CaptureState? inUse = capture.Length == 0 ? null : new CaptureState(capture.Contains("mic"), capture.Contains("muted"), capture.Contains("cam"));
+        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse));
         using SKData data = renderer.Bitmap.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(path, data.ToArray());
         return 0;

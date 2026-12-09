@@ -4,6 +4,8 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 - A summary after a game. Once a game of 10 minutes or more is over, the screen shows for 20 seconds how long it
   lasted, up to four readings you pick (the highest or average CPU and GPU temperatures and loads, the highest
@@ -13,6 +15,23 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   (5 to 30 minutes). It works whatever the screen shows during the game: the sensors it needs are read only while a
   game runs, when no view shows them otherwise. A full-screen video counts as a game, as it already did for the game
   view.
+- The last game's summary in the settings window. The *Games* card shows the last game summed up, with when it
+  ended, in place of the made-up numbers, and *Show on the screen* puts it on the screen again for its seconds. It is
+  kept in `%AppData%Vigillast-game.json`, so it survives a restart.
+- A warning on the screen while the microphone or the camera is in use: a small *MIC* or *CAM* pill in the alert
+  colour, in the corner you choose. A microphone muted in Windows shows struck through, in a quiet colour. It reads
+  what Windows itself records for its privacy indicator, every two seconds, and can be switched off for each.
+- A temperature history, under *Health*. Vigil learns how warm the CPU and the GPU usually run at each load, from the
+  readings it takes anyway (a day keeps only sums and counts by ten load bands: about 100 KB a year, two years kept,
+  in `%AppData%Vigil	emperature-history.json`). A chart shows the last twelve months at each part's usual load,
+  with a tip for each month and a table. When a part runs 8 °C or more warmer than in the two months before, at the
+  same load and for a week, a notification says so, at most once a week; a room warmed by the summer does not get
+  there. *I cleaned the PC* marks the day and compares from then on with the PC after the cleaning; *Delete the
+  history*, with its size, asks once more and deletes it.
+- A guide on the first run, in three steps: plug the screen in, choose the views, pick a theme. The first step
+  follows the screen's status as it changes, and says what to try when it is not found (a cable that carries data,
+  another port) or held by another program. While the screen cannot be reached, a *Help* button by the status opens
+  it again. The window opens by itself on the first run, however Vigil was started.
 - Concrete, a theme in one flat concrete grey with graphite text: no glass and no glow, and the only colour is the
   deep red of a reading in alert.
 - Monolith, a system design with one huge number at a time: the CPU, the GPU, memory and the download take turns
@@ -20,6 +39,9 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   the screen until it is back under.
 
 ### Changed
+- The settings window has four tabs: *Screen* (the views, games, the microphone and camera warning, weather and
+  world clocks), *Look* (theme, font, the system design), *Health* (alerts and the temperature history) and *System*.
+  The preview and the quick controls stay on the left, whatever the tab.
 - The settings window shows a view's own settings only while that view is on: System screen and Alerts with the
   System view (or when a game brings it up), Weather and World clocks with theirs. With only the clock on, the window
   is down to Views, Games, Appearance and System. The approximate CPU temperature and Diagnostics are under
