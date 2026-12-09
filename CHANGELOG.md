@@ -12,6 +12,10 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   the screen until it is back under.
 
 ### Changed
+- The settings window shows a view's own settings only while that view is on: System screen and Alerts with the
+  System view (or when a game brings it up), Weather and World clocks with theirs. With only the clock on, the window
+  is down to Views, Appearance and System. The approximate CPU temperature and Diagnostics are under *Advanced*, at
+  the end, closed until opened.
 - The screen updates more smoothly: only the rows that changed are sent, each band as wide as its own changes.
   Before, a number at the top and another at the bottom sent everything in between every second, and the panel
   could be seen redrawing it from top to bottom.

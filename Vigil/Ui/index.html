@@ -85,7 +85,7 @@
       <section class="card" aria-labelledby="views-title">
         <header class="card-head">
           <h2 id="views-title" data-i18n="views.title">Views</h2>
-          <p data-i18n="views.desc">What takes turns on the screen.</p>
+          <p data-i18n="views.desc">What takes turns on the screen. A view's own settings show further down once it is on.</p>
         </header>
         <div id="views"></div>
         <div class="row">
@@ -148,7 +148,8 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="design-title">
+      <!-- A view's own cards show only while it is on (sync in app.js), so a first look is short. -->
+      <section class="card" id="design-card" aria-labelledby="design-title">
         <header class="card-head">
           <h2 id="design-title" data-i18n="design.title">System screen</h2>
           <p data-i18n="design.desc">How the system view looks. The previews use sample numbers.</p>
@@ -182,7 +183,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="alerts-title">
+      <section class="card" id="alerts-card" aria-labelledby="alerts-title">
         <header class="card-head">
           <h2 id="alerts-title" data-i18n="alerts.title">Alerts</h2>
           <p data-i18n="alerts.desc">When a reading counts as too high. It then takes the design's Alert colour.</p>
@@ -224,7 +225,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="weather-title">
+      <section class="card" id="weather-card" aria-labelledby="weather-title">
         <header class="card-head">
           <h2 id="weather-title" data-i18n="weather.title">Weather</h2>
           <p data-i18n="weather.desc">For the weather view. Updated every 30 minutes from Open-Meteo.</p>
@@ -245,7 +246,7 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="world-title">
+      <section class="card" id="world-card" aria-labelledby="world-title">
         <header class="card-head">
           <h2 id="world-title" data-i18n="world.title">World clocks</h2>
           <p data-i18n="world.desc">Up to three cities, top to bottom.</p>
@@ -279,26 +280,30 @@
         </div>
         <div class="row">
           <span class="row-text">
-            <span class="row-title" id="approx-label" data-i18n="system.approx">Approximate CPU temperature</span>
-            <span class="row-desc" id="approx-desc" data-i18n="system.approxDesc">Without the driver, shows the motherboard's ACPI temperature instead, marked ~. It is often well below the CPU's own, so it is off unless you want it.</span>
-          </span>
-          <button class="switch" id="approx" role="switch" aria-labelledby="approx-label" aria-describedby="approx-desc"></button>
-        </div>
-        <div class="row">
-          <span class="row-text">
             <span class="row-title" id="updates-label" data-i18n="system.updates">Check for updates</span>
             <span class="row-desc" id="updates-desc" data-i18n="system.updatesDesc">Once a day, asks GitHub whether there is a newer version. Nothing about you or this PC is sent.</span>
           </span>
           <button class="switch" id="updates" role="switch" aria-labelledby="updates-label" aria-describedby="updates-desc"></button>
         </div>
-        <div class="row">
-          <span class="row-text">
-            <span class="row-title" id="diagnostics-label" data-i18n="system.diagnostics">Diagnostics</span>
-            <span class="row-desc" id="diagnostics-desc" data-i18n="system.diagnosticsDesc">Copies the versions, the display's state, the settings and the end of the log, to paste into a bug report. No city, name or readings.</span>
-          </span>
-          <button class="button" id="diagnostics" aria-describedby="diagnostics-desc" data-i18n="system.copy">Copy</button>
-        </div>
-        <p class="sr-only" id="diagnostics-result" role="status" aria-live="polite"></p>
+        <!-- What few need on the first day: closed until opened. -->
+        <details class="advanced" id="advanced">
+          <summary data-i18n="system.advanced">Advanced</summary>
+          <div class="row">
+            <span class="row-text">
+              <span class="row-title" id="approx-label" data-i18n="system.approx">Approximate CPU temperature</span>
+              <span class="row-desc" id="approx-desc" data-i18n="system.approxDesc">Without the driver, shows the motherboard's ACPI temperature instead, marked ~. It is often well below the CPU's own, so it is off unless you want it.</span>
+            </span>
+            <button class="switch" id="approx" role="switch" aria-labelledby="approx-label" aria-describedby="approx-desc"></button>
+          </div>
+          <div class="row">
+            <span class="row-text">
+              <span class="row-title" id="diagnostics-label" data-i18n="system.diagnostics">Diagnostics</span>
+              <span class="row-desc" id="diagnostics-desc" data-i18n="system.diagnosticsDesc">Copies the versions, the display's state, the settings and the end of the log, to paste into a bug report. No city, name or readings.</span>
+            </span>
+            <button class="button" id="diagnostics" aria-describedby="diagnostics-desc" data-i18n="system.copy">Copy</button>
+          </div>
+          <p class="sr-only" id="diagnostics-result" role="status" aria-live="polite"></p>
+        </details>
       </section>
     </div>
   </main>

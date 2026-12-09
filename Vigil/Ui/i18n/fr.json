@@ -39,7 +39,7 @@
   "update.page": "Toutes les notes sur GitHub",
 
   "views.title": "Vues",
-  "views.desc": "Ce qui s’affiche à tour de rôle sur l’écran.",
+  "views.desc": "Ce qui s’affiche à tour de rôle sur l’écran. Les réglages d’une vue apparaissent plus bas quand elle est activée.",
   "views.lastOn": "Au moins une vue reste activée",
   "views.seconds": "Durée par vue",
   "views.secondsValue": "{n} s",
@@ -197,6 +197,7 @@
   "system.updatesDesc": "Une fois par jour, demande à GitHub s’il existe une version plus récente. Rien sur vous ni sur ce PC n’est envoyé.",
   "system.diagnostics": "Diagnostic",
   "system.diagnosticsDesc": "Copie les versions, l’état de l’écran, les réglages et la fin du journal, à coller dans un rapport de bug. Sans ville, nom ni mesures.",
+  "system.advanced": "Avancé",
   "system.copy": "Copier",
   "system.copied": "Copié",
   "system.copyRetry": "Réessayer",

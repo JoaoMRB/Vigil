@@ -343,7 +343,7 @@ function build() {
     value => { set('lockScreen', value); markLock(value); }, (button, option) => { button.textContent = option.label; });
 
   markGame = radioGroup($('game'), ['off', 'system', 'clock'].map(value => ({ value, label: t(`views.game.${value}`) })),
-    value => { set('gameView', value); markGame(value); }, (button, option) => { button.textContent = option.label; });
+    value => { set('gameView', value); sync(); }, (button, option) => { button.textContent = option.label; });
 
   markSeconds = radioGroup($('seconds'), model.secondsChoices.map(s => ({ value: s, label: t('views.secondsValue', { n: s }) })),
     value => { set('viewSeconds', value); markSeconds(value); },
@@ -446,6 +446,13 @@ function sync() {
     sw.title = last ? t('views.lastOn') : '';
     sw.setAttribute('aria-disabled', String(last));
   }
+  // A view's own cards only while it can show: the system view also comes up in games when chosen there
+  // (the same rule as Sensors.SetEnabled in DisplayService).
+  const system = settings.views.includes('system') || settings.gameView === 'system';
+  $('design-card').hidden = !system;
+  $('alerts-card').hidden = !system;
+  $('weather-card').hidden = !settings.views.includes('weather');
+  $('world-card').hidden = !settings.views.includes('world');
   markSeconds(settings.viewSeconds);
   markTheme(settings.theme);
   markFont(settings.font);

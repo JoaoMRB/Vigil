@@ -39,7 +39,7 @@
   "update.page": "Tutte le note su GitHub",
 
   "views.title": "Viste",
-  "views.desc": "Ciò che si alterna sul display.",
+  "views.desc": "Ciò che si alterna sul display. Le impostazioni di una vista compaiono più in basso quando è attiva.",
   "views.lastOn": "Almeno una vista resta attiva",
   "views.seconds": "Tempo per vista",
   "views.secondsValue": "{n} s",
@@ -197,6 +197,7 @@
   "system.updatesDesc": "Una volta al giorno chiede a GitHub se c’è una versione più recente. Non viene inviato niente su di te o su questo PC.",
   "system.diagnostics": "Diagnostica",
   "system.diagnosticsDesc": "Copia le versioni, lo stato del display, le impostazioni e la fine del registro, da incollare in una segnalazione di bug. Senza città, nome o letture.",
+  "system.advanced": "Avanzate",
   "system.copy": "Copia",
   "system.copied": "Copiato",
   "system.copyRetry": "Riprova",

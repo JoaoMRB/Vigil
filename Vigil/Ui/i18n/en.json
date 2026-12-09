@@ -39,7 +39,7 @@
   "update.page": "All the notes on GitHub",
 
   "views.title": "Views",
-  "views.desc": "What takes turns on the screen.",
+  "views.desc": "What takes turns on the screen. A view's own settings show further down once it is on.",
   "views.lastOn": "At least one view stays on",
   "views.seconds": "Time per view",
   "views.secondsValue": "{n}s",
@@ -197,6 +197,7 @@
   "system.updatesDesc": "Once a day, asks GitHub whether there is a newer version. Nothing about you or this PC is sent.",
   "system.diagnostics": "Diagnostics",
   "system.diagnosticsDesc": "Copies the versions, the display's state, the settings and the end of the log, to paste into a bug report. No city, name or readings.",
+  "system.advanced": "Advanced",
   "system.copy": "Copy",
   "system.copied": "Copied",
   "system.copyRetry": "Try again",

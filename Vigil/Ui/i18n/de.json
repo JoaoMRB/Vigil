@@ -39,7 +39,7 @@
   "update.page": "Alle Hinweise auf GitHub",
 
   "views.title": "Ansichten",
-  "views.desc": "Was auf dem Display abwechselnd erscheint.",
+  "views.desc": "Was auf dem Display abwechselnd erscheint. Die Einstellungen einer Ansicht erscheinen weiter unten, sobald sie eingeschaltet ist.",
   "views.lastOn": "Mindestens eine Ansicht bleibt eingeschaltet",
   "views.seconds": "Zeit pro Ansicht",
   "views.secondsValue": "{n} s",
@@ -197,6 +197,7 @@
   "system.updatesDesc": "Fragt einmal am Tag bei GitHub nach einer neueren Version. Es wird nichts über dich oder diesen PC gesendet.",
   "system.diagnostics": "Diagnose",
   "system.diagnosticsDesc": "Kopiert die Versionen, den Zustand des Displays, die Einstellungen und das Ende des Protokolls, zum Einfügen in einen Fehlerbericht. Ohne Stadt, Namen oder Messwerte.",
+  "system.advanced": "Erweitert",
   "system.copy": "Kopieren",
   "system.copied": "Kopiert",
   "system.copyRetry": "Erneut versuchen",

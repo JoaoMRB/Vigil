@@ -39,7 +39,7 @@
   "update.page": "Todas as notas no GitHub",
 
   "views.title": "Vistas",
-  "views.desc": "O que vai alternando no ecrã.",
+  "views.desc": "O que vai alternando no ecrã. As definições de cada vista aparecem mais abaixo quando ela está ligada.",
   "views.lastOn": "Pelo menos uma vista fica ligada",
   "views.seconds": "Tempo por vista",
   "views.secondsValue": "{n}s",
@@ -197,6 +197,7 @@
   "system.updatesDesc": "Uma vez por dia, pergunta ao GitHub se há uma versão mais recente. Não é enviado nada sobre ti nem sobre este PC.",
   "system.diagnostics": "Diagnóstico",
   "system.diagnosticsDesc": "Copia as versões, o estado do ecrã, as definições e o fim do registo, para colar num relatório de erro. Sem cidade, nome nem leituras.",
+  "system.advanced": "Avançado",
   "system.copy": "Copiar",
   "system.copied": "Copiado",
   "system.copyRetry": "Tentar de novo",
