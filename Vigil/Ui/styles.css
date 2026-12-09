@@ -529,3 +529,13 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ------------------------------ games ------------------------------ */
+
+/* The summary after a game, drawn with sample numbers: smaller than the main preview, standing when the screen does. */
+.summary-preview { width: 60%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: #000; }
+.summary-preview img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
+.summary-preview img:not([src]) { visibility: hidden; }
+.portrait .summary-preview { width: 40%; }
+.portrait .summary-preview img { aspect-ratio: 2 / 3; }
+.selects { display: flex; flex-direction: column; gap: 8px; }

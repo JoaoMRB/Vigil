@@ -244,6 +244,19 @@
       "TEXT": "Pilote cet écran sans navigateur, démarre avec Windows et affiche aussi les capteurs de votre PC. Fermez cette page pendant que l'app utilise l'écran.",
       "DOWNLOAD": "Télécharger",
       "MORE": "En savoir plus"
+    },
+    "SUMMARY": {
+      "TITLE": "FIN DE PARTIE",
+      "CPU_TEMP_MAX": "CPU MAX",
+      "CPU_TEMP_AVG": "CPU MOY.",
+      "CPU_LOAD_AVG": "CHARGE CPU",
+      "GPU_TEMP_MAX": "GPU MAX",
+      "GPU_TEMP_AVG": "GPU MOY.",
+      "GPU_LOAD_AVG": "CHARGE GPU",
+      "POWER_MAX": "PUISSANCE MAX",
+      "RAM_MAX": "RAM MAX",
+      "VRAM_MAX": "VRAM MAX",
+      "ALERT_TIME": "EN ALERTE"
     }
   }
 }

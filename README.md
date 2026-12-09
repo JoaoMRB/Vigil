@@ -52,8 +52,8 @@ and you can turn off either one. It waits in the tray and stays out of the way.
 | Clock | Weather and quote | World clocks |
 | :---: | :---: | :---: |
 | <img src="docs/images/view-clock.webp" alt="Clock view: the date over a large time, with a line that fills with the seconds" width="260"> | <img src="docs/images/view-weather.webp" alt="Weather view: a sun icon, 21 degrees, clear sky in Lisbon, and the quote of the day" width="260"> | <img src="docs/images/view-world.webp" alt="World clocks view: New York, London and Tokyo with their UTC offsets and times" width="260"> |
-| **Now playing** | **System** | |
-| <img src="docs/images/view-music.webp" alt="Now playing view: the album cover, the title, the artist, the album and a progress bar" width="260"> | <img src="docs/images/system-dashboard.webp" alt="System view, Dashboard design: cards for the CPU, GPU, network, volume, time, memory and disk" width="260"> | |
+| **Now playing** | **System** | **After a game** |
+| <img src="docs/images/view-music.webp" alt="Now playing view: the album cover, the title, the artist, the album and a progress bar" width="260"> | <img src="docs/images/system-dashboard.webp" alt="System view, Dashboard design: cards for the CPU, GPU, network, volume, time, memory and disk" width="260"> | <img src="docs/images/view-summary.webp" alt="The summary after a game: game over, 2:13 hours, then the highest CPU and GPU temperatures, the average GPU load and the time in alert" width="260"> |
 
 ### System designs
 
@@ -77,7 +77,9 @@ and you can turn off either one. It waits in the tray and stays out of the way.
 
 The preview on the left is the exact picture sent to the screen, refreshed every second. Under it are the quick
 controls: pick a view to keep it on the screen instead of the views taking turns, set the brightness, or turn the
-screen off for now. Every change shows on the screen at once, and there is nothing to save.
+screen off for now. Every change shows on the screen at once, and there is nothing to save. A view's own settings
+show only while it is on, so with just the clock the window stays short; the rarely needed ones wait under
+*Advanced*.
 
 ## Getting started
 
@@ -110,7 +112,8 @@ Your settings are kept.
 
 ### On the screen
 
-- **Five views:** clock; system; weather with the quote of the day; up to three world clocks; and now playing.
+- **Five views:** clock; system; weather with the quote of the day; up to three world clocks; and now playing. And
+  after a game, its summary (see [On its own](#on-its-own)).
   *Now playing* shows the cover, title, artist and progress of anything in Windows' media controls, such as Spotify,
   a browser or the Media Player. It takes its turn only while something plays.
 - **Eight system designs:** Dashboard, Custom, Full panel, Gauges, Bars, Graphs, Minimal and Monolith. Each one has its own
@@ -133,6 +136,10 @@ Your settings are kept.
 - **Asleep:** before the PC sleeps, the screen turns off. It comes back by itself when the PC wakes.
 - **Games:** after a game or a video has filled the screen for 5 seconds, the display switches to the system view or
   the clock. It goes back to your views once you leave.
+- **After a game:** once a game of 10 minutes or more is over, the screen shows for a few seconds how long it lasted
+  and up to four readings you pick: the highest or average CPU and GPU temperatures and loads, the highest power,
+  memory or video memory, and the time a temperature spent past its limit. You choose how long it stays, the
+  shortest game it follows (5 to 30 minutes), or switch it off. A full-screen video counts as a game too.
 - **Night:** between two times you set, the backlight goes down.
 - **Unplugged:** Vigil notices the moment the cable comes out, and draws again as soon as it goes back in.
 - **Start with Windows:** Vigil waits in the tray. You can switch this in Vigil, or under *Startup apps* in Task

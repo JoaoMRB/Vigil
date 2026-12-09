@@ -5,6 +5,14 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 ## [Unreleased]
 
 ### Added
+- A summary after a game. Once a game of 10 minutes or more is over, the screen shows for 20 seconds how long it
+  lasted, up to four readings you pick (the highest or average CPU and GPU temperatures and loads, the highest
+  power, memory or video memory, the time a temperature spent past its limit) and when it ran. A temperature that
+  reached its limit takes the alert colour. In a new *Games* card of the settings window, with a preview, you can
+  switch it off, pick the readings, and choose how long it stays (10 to 60 seconds) and the shortest game it follows
+  (5 to 30 minutes). It works whatever the screen shows during the game: the sensors it needs are read only while a
+  game runs, when no view shows them otherwise. A full-screen video counts as a game, as it already did for the game
+  view.
 - Concrete, a theme in one flat concrete grey with graphite text: no glass and no glow, and the only colour is the
   deep red of a reading in alert.
 - Monolith, a system design with one huge number at a time: the CPU, the GPU, memory and the download take turns
@@ -14,8 +22,9 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 ### Changed
 - The settings window shows a view's own settings only while that view is on: System screen and Alerts with the
   System view (or when a game brings it up), Weather and World clocks with theirs. With only the clock on, the window
-  is down to Views, Appearance and System. The approximate CPU temperature and Diagnostics are under *Advanced*, at
-  the end, closed until opened.
+  is down to Views, Games, Appearance and System. The approximate CPU temperature and Diagnostics are under
+  *Advanced*, at the end, closed until opened. The README's pictures are drawn again in Dark Glass, the default
+  theme, with one of the summary after a game.
 - The screen updates more smoothly: only the rows that changed are sent, each band as wide as its own changes.
   Before, a number at the top and another at the bottom sent everything in between every second, and the panel
   could be seen redrawing it from top to bottom.

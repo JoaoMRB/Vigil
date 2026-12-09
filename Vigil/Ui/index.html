@@ -92,10 +92,45 @@
           <span class="row-title" id="seconds-label" data-i18n="views.seconds">Time per view</span>
           <div class="segmented" id="seconds" role="radiogroup" aria-labelledby="seconds-label"></div>
         </div>
+      </section>
+
+      <section class="card" aria-labelledby="games-title">
+        <header class="card-head">
+          <h2 id="games-title" data-i18n="games.title">Games</h2>
+          <p data-i18n="games.desc">What the screen does while a game fills the PC's screen, and once it is over. A full-screen video counts too.</p>
+        </header>
         <div class="field">
           <span class="field-label" id="game-label" data-i18n="views.game">During a full-screen game</span>
           <div class="segmented fill" id="game" role="radiogroup" aria-labelledby="game-label" aria-describedby="game-desc"></div>
           <p class="field-desc" id="game-desc" data-i18n="views.gameDesc">After 5 seconds of a game or video filling the PC's screen, until you leave it.</p>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" id="summary-label" data-i18n="games.summary">Summary after a game</span>
+            <span class="row-desc" id="summary-desc" data-i18n="games.summaryDesc">How long it lasted and how hot the PC got, for a few seconds once you leave it.</span>
+          </span>
+          <button class="switch" id="summary" role="switch" aria-labelledby="summary-label" aria-describedby="summary-desc" aria-controls="summary-options"></button>
+        </div>
+        <div id="summary-options" hidden>
+          <div class="field">
+            <div class="summary-preview">
+              <img id="summary-thumb" width="480" height="320" alt="Preview of the summary, with sample numbers" data-i18n-attr="alt=games.previewAlt">
+            </div>
+            <p class="hint" data-i18n="games.previewHint">With sample numbers, in the colours of the system design.</p>
+          </div>
+          <div class="field">
+            <span class="field-label" id="summary-items-label" data-i18n="games.items">What it shows, left to right</span>
+            <div class="selects" id="summary-items" role="group" aria-labelledby="summary-items-label"></div>
+          </div>
+          <div class="row">
+            <span class="row-title" id="summary-seconds-label" data-i18n="games.seconds">On the screen for</span>
+            <div class="segmented" id="summary-seconds" role="radiogroup" aria-labelledby="summary-seconds-label"></div>
+          </div>
+          <div class="field">
+            <span class="field-label" id="summary-minutes-label" data-i18n="games.minutes">After games of at least</span>
+            <div class="segmented fill" id="summary-minutes" role="radiogroup" aria-labelledby="summary-minutes-label" aria-describedby="summary-minutes-desc"></div>
+            <p class="field-desc" id="summary-minutes-desc" data-i18n="games.minutesDesc">A quick look at a video gets no summary.</p>
+          </div>
         </div>
       </section>
 

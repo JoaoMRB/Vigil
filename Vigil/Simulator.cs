@@ -27,7 +27,8 @@ public static class Simulator
         Settings settings = Settings.Load();
         settings.Views = [.. settings.Views];
         var link = new SimulatedLink();
-        using var display = new DisplayService(settings, () => link, () => link.GameFullScreen);
+        // Games here last seconds: a summary after any game of 10 seconds or more, to see it.
+        using var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { MinGameLength = TimeSpan.FromSeconds(10) };
         using var form = new SimulatorForm(settings, display, link);
         display.Start();
         Application.Run(form);
@@ -43,9 +44,10 @@ public static class Simulator
 
         var report = new List<string> { $"Vigil simulator test, {DateTime.Now:yyyy-MM-dd HH:mm:ss}", "" };
         bool allPassed = true;
-        var settings = new Settings { Brightness = 60, LockScreen = "dim" }; // never saved
+        // Never saved. No summary after games until its own cases: the others expect the usual view at once.
+        var settings = new Settings { Brightness = 60, LockScreen = "dim", GameSummary = new GameSummarySettings { On = false } };
         var link = new SimulatedLink();
-        var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { GameHoldMs = 1000 };
+        var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(2) };
         display.Start();
 
         void Check(string name, Func<bool> done, int timeoutMs)
@@ -191,6 +193,27 @@ public static class Simulator
             display.ApplySettings();
             Check("games set to the usual views: at once", () => !display.Gaming, 1500);
             link.GameFullScreen = false;
+
+            // The summary after a game, with the screen left to the usual views while it runs. The sensors go on
+            // for it although no view shows them.
+            Thread.Sleep(1500); // that game over
+            settings.GameSummary = new GameSummarySettings { Seconds = 10 };
+            display.ApplySettings();
+            link.GameFullScreen = true;
+            Thread.Sleep(4000); // past the hold, and longer than the shortest game summed up
+            Check("summary on, games left to the usual views: the usual view", () => !display.Gaming && Showing() == ScreenView.Clock, 0);
+            link.GameFullScreen = false;
+            Check("game over: its summary, with readings", () =>
+                display.Frame(DateTime.Now) is { View: ScreenView.GameSummary, Data.Game: { } game } &&
+                game.Length.TotalSeconds >= 3 && (game.CpuLoadAvg is not null || game.CpuTempMax is not null), 3000);
+            Check("summary: stays for its seconds", () => display.ShowingSummary, 0);
+            link.GameFullScreen = true;
+            Check("a new game: the summary goes", () => !display.ShowingSummary && Showing() == ScreenView.Clock, 3000);
+            link.GameFullScreen = false;
+            Thread.Sleep(2500); // a game of about a second: too short
+            Check("a short game: no summary", () => !display.ShowingSummary && Showing() == ScreenView.Clock, 0);
+            settings.GameSummary = new GameSummarySettings { On = false };
+            display.ApplySettings();
 
             seen.Clear();
             link.Plugged = false;

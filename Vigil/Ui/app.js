@@ -87,6 +87,9 @@ function receive(message) {
     case 'update':
       showUpdate(message);
       break;
+    case 'summaryThumb':
+      $('summary-thumb').src = message.image;
+      break;
     case 'designThumbs':
       for (const thumb of message.thumbs) {
         const img = document.querySelector('img[data-design="' + thumb.id + '"]');
@@ -312,9 +315,10 @@ function setSwitch(button, on) {
 
 /* ------------------------------ build ------------------------------ */
 
-let markSeconds, markTheme, markFont, markLock, markGame;
+let markSeconds, markTheme, markFont, markLock, markGame, markSummarySeconds, markSummaryMinutes;
 const viewSwitches = new Map();
 const worldSelects = [];
+const summarySelects = [];
 
 function build() {
   // Views
@@ -429,9 +433,58 @@ function build() {
     world.append(select);
   }
 
+  buildSummary();
   buildDesigns();
   buildAlerts();
   buildCitySearch();
+}
+
+/* ------------------------------ summary after a game ------------------------------ */
+
+/** Sends the summary's settings with one part changed. */
+function setSummary(patch) {
+  set('gameSummary', { ...settings.gameSummary, ...patch });
+  syncSummary();
+}
+
+function buildSummary() {
+  bindSwitch($('summary'), on => setSummary({ on }));
+  markSummarySeconds = radioGroup($('summary-seconds'),
+    model.summarySeconds.map(s => ({ value: s, label: t('views.secondsValue', { n: s }) })),
+    value => setSummary({ seconds: value }), (button, option) => { button.textContent = option.label; });
+  markSummaryMinutes = radioGroup($('summary-minutes'),
+    model.summaryMinutes.map(m => ({ value: m, label: t('games.minutesValue', { n: m }) })),
+    value => setSummary({ minMinutes: value }), (button, option) => { button.textContent = option.label; });
+
+  // One select per place, "None" first: the summary shows the chosen ones in order, empty places left out.
+  const list = $('summary-items');
+  list.replaceChildren();
+  summarySelects.length = 0;
+  for (let slot = 0; slot < model.summaryMax; slot++) {
+    const select = el('select', { class: 'select', 'aria-label': t('games.slot', { n: slot + 1 }) }, [
+      el('option', { value: '', text: t('world.none') }),
+      ...model.summaryItems.map(id => el('option', { value: id, text: t(`games.item.${id}`) }))
+    ]);
+    select.addEventListener('change', () => setSummary({ items: summarySelects.map(s => s.value).filter(Boolean) }));
+    summarySelects.push(select);
+    list.append(select);
+  }
+}
+
+function syncSummary() {
+  const summary = settings.gameSummary;
+  setSwitch($('summary'), summary.on);
+  $('summary-options').hidden = !summary.on;
+  markSummarySeconds(summary.seconds);
+  markSummaryMinutes(summary.minMinutes);
+  summarySelects.forEach((select, slot) => {
+    select.value = summary.items[slot] || '';
+    select.classList.toggle('empty', !select.value);
+    // A reading already chosen in another place is not offered twice.
+    for (const option of select.options) {
+      option.disabled = option.value !== '' && option.value !== select.value && summary.items.includes(option.value);
+    }
+  });
 }
 
 /* ------------------------------ sync from settings ------------------------------ */
@@ -464,7 +517,7 @@ function sync() {
   setSwitch($('approx'), settings.approxCpuTemp);
   $('orientation').value = settings.orientation;
   document.body.classList.toggle('portrait', settings.orientation.startsWith('portrait'));
-  for (const img of [$('preview'), ...document.querySelectorAll('.design-thumb')]) {
+  for (const img of [$('preview'), $('summary-thumb'), ...document.querySelectorAll('.design-thumb')]) {
     img.width = settings.orientation.startsWith('portrait') ? 320 : 480;
     img.height = settings.orientation.startsWith('portrait') ? 480 : 320;
   }
@@ -477,6 +530,7 @@ function sync() {
   showNightBrightness(+$('night-brightness').value);
   markLock(settings.lockScreen);
   markGame(settings.gameView);
+  syncSummary();
   syncDesign();
   syncAlerts();
 
@@ -680,6 +734,7 @@ function showControls(frame) {
   $('rotation').textContent =
     !frame.screenOn ? t('controls.off')
     : frame.gaming ? t('controls.gaming', { view: viewName(frame.view) })
+    : frame.summary ? t('controls.summary')
     : frame.held ? t('controls.held', { view: viewName(frame.held) })
     : frame.next ? t('controls.next', { view: viewName(frame.next), seconds: frame.nextIn })
     : settings.views.length > 1 ? t('controls.othersWaiting')

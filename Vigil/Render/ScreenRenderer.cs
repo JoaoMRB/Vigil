@@ -10,11 +10,14 @@ public enum ScreenView
     System,
     Weather,
     World,
-    Music
+    Music,
+    /// <summary>The summary of the game that just ended, for a few seconds.</summary>
+    GameSummary
 }
 
 public sealed record RenderOptions(
-    Theme Theme, ClockFont Font, bool Use24h, CultureInfo Culture, ScreenText Text, SystemStyle System, string Orientation = "landscape");
+    Theme Theme, ClockFont Font, bool Use24h, CultureInfo Culture, ScreenText Text, SystemStyle System, string Orientation = "landscape",
+    IReadOnlyList<string>? SummaryItems = null);
 
 /// <summary>How the screen stands on the desk, and how far the picture is turned to look upright on it.</summary>
 public static class Orientations
@@ -35,7 +38,8 @@ public static class Orientations
 }
 
 /// <summary>Everything the views show besides the time.</summary>
-public sealed record ScreenData(SystemSnapshot System, WeatherNow? Weather, IReadOnlyList<WorldClockRow> WorldClocks, NowPlaying? Music = null)
+public sealed record ScreenData(
+    SystemSnapshot System, WeatherNow? Weather, IReadOnlyList<WorldClockRow> WorldClocks, NowPlaying? Music = null, GameSummary? Game = null)
 {
     public static readonly ScreenData Empty = new(SystemSnapshot.Empty, null, []);
 }
@@ -111,6 +115,9 @@ public sealed partial class ScreenRenderer : IDisposable
             case ScreenView.World when data.WorldClocks.Count > 0:
                 if (Portrait) DrawWorldPortrait(data.WorldClocks, options);
                 else DrawWorld(data.WorldClocks, options);
+                break;
+            case ScreenView.GameSummary when data.Game is not null:
+                DrawGameSummary(data.Game, options);
                 break;
             case ScreenView.Music when data.Music is not null:
                 if (Portrait) DrawMusicPortrait(now, data.Music, options);

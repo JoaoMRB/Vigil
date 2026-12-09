@@ -58,15 +58,17 @@ the temp folder to one only administrators can write to, and checks that writing
 link are refused, and that the same write without `AsUser` would have gone through. It also registers a task named
 `Vigil-selftest` the way the start-up task is registered, without a file, and removes it. It leaves nothing behind.
 
-**`--png`** takes `--view` (clock, system, weather, world or music), `--design`, `--theme`, `--orientation`
+**`--png`** takes `--view` (clock, system, weather, world, music or summary), `--design`, `--theme`, `--orientation`
 (landscape, landscape-flipped, portrait-right or portrait-left), `--tiles` for the Custom design's cards
-(`cpu-temp,gpu-fan,...`) and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
+(`cpu-temp,gpu-fan,...`), `--items` for the readings of the summary after a game (`cpu-temp-max,power-max,...`,
+always with made-up numbers) and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
 instead of this PC's, and `--sample-names "CPU,GPU"` names their CPU and GPU.
 
 **`--simulate`** opens a pretend display, with buttons to pull the cable, stall the link, refuse connections, lock
-the PC, put it to sleep and start a full-screen game. **`--simulate-test`** runs those cases by itself in about 35
-seconds, along with checks of the night dimming, the game profile, the music view's turn and the turned pictures. It
-exits with 0 when every case passes. Neither touches the real display, the start-up entry or the settings file.
+the PC, put it to sleep and start a full-screen game (one of 10 seconds or more gets its summary after it).
+**`--simulate-test`** runs those cases by itself in about 45 seconds, along with checks of the night dimming, the
+game profile, the summary after a game, the music view's turn and the turned pictures. It exits with 0 when every
+case passes. Neither touches the real display, the start-up entry or the settings file.
 
 **`--update-test`** does everything an update does except run the installer. With `--update-feed`, it reads the
 release from a local JSON file shaped like GitHub's, so the check can be tried before anything is published:
