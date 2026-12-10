@@ -11,17 +11,20 @@ namespace Vigil;
 /// </summary>
 internal static class MemoryTest
 {
-    public static int Run(string reportPath, int seconds)
+    /// <param name="views">The views to run instead of the settings' (one view alone measures what it costs).</param>
+    /// <param name="design">The system design instead of the settings'.</param>
+    public static int Run(string reportPath, int seconds, string[]? views = null, string? design = null)
     {
         Settings settings = Settings.Load();
-        settings.Views = [.. settings.Views];
+        settings.Views = views is null ? [.. settings.Views] : [.. views];
+        if (design is not null) settings.SystemDesign = design;
         var link = new SimulatedLink();
         using var display = new DisplayService(settings, () => link, () => false);
         display.Start();
 
         var report = new List<string>
         {
-            $"Vigil memory test, {DateTime.Now:yyyy-MM-dd HH:mm:ss}, {seconds} s, views: {string.Join(", ", settings.Views)}",
+            $"Vigil memory test, {DateTime.Now:yyyy-MM-dd HH:mm:ss}, {seconds} s, views: {string.Join(", ", settings.Views)}, design: {settings.SystemDesign}",
             $"{(Elevation.IsElevated ? "administrator" : "standard user")}, .NET {Environment.Version}",
             "",
             "   s   private MB   working set MB   managed heap MB   GC count (0/1/2)"

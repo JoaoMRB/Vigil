@@ -533,7 +533,9 @@ public sealed class DisplayService : IDisposable
         Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles) | (summing ? SummaryNeeds : SensorNeeds.None)
             | (_settings.HotterWarning ? HistoryNeeds : SensorNeeds.None);
         UpdateSensorPause();
-        Sensors.SetEnabled(_settings.Views.Contains("system") || _settings.GameView == "system" || summing);
+        // For a game shown as the system view, the sensors start with the game (it is held 5 s first, time enough for
+        // their first reading), not all along waiting for one: they are most of the memory Vigil takes.
+        Sensors.SetEnabled(_settings.Views.Contains("system") || _inGame && _settings.GameView == "system" || summing);
     }
 
     private void Run()

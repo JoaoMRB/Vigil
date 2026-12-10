@@ -29,6 +29,9 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 - Vigil reads only what something uses. The designs that show the disk's temperature read only the system disk,
   not every drive, and never while it rests. The temperature history learns only while its warning is on, and no
   longer keeps the GPU's sensors running for itself when nothing else needs them.
+- With *During a game: System* and no System view among the views, the sensors now start with the game instead of
+  running all along waiting for one. They are most of the memory Vigil takes: about 44 MB down to 19 MB while the
+  screen shows only the clock.
 - "Hotter than normal" no longer mistakes a warm room for dust. It now compares how many degrees a part rises over
   its own idle that day for each watt it draws over idle power: its thermal resistance. A summer afternoon lifts idle
   and load alike, and a heavier game draws more watts, and both cancel out. The warning gives the degrees per watt

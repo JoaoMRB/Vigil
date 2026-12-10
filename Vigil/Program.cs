@@ -64,12 +64,13 @@ internal static class Program
         int readme = Array.IndexOf(args, "--readme-images");
         if (readme >= 0 && readme + 1 < args.Length) return ReadmeImages.Run(args[readme + 1], Option(args, "--window"), Option(args, "--photo"));
 
-        // Vigil.exe --memory-test report.txt [--seconds 120] : run what the tray app runs, without a window, against a
+        // Vigil.exe --memory-test report.txt [--seconds 120] [--views a,b] [--design id] : run what the tray app runs, without a window, against a
         // pretend display, and write how much memory it takes.
         int memoryTest = Array.IndexOf(args, "--memory-test");
         if (memoryTest >= 0 && memoryTest + 1 < args.Length)
         {
-            return MemoryTest.Run(args[memoryTest + 1], int.TryParse(Option(args, "--seconds"), out int s) ? s : 120);
+            return MemoryTest.Run(args[memoryTest + 1], int.TryParse(Option(args, "--seconds"), out int s) ? s : 120,
+                Option(args, "--views")?.Split(',', StringSplitOptions.RemoveEmptyEntries), Option(args, "--design"));
         }
 
         // Vigil.exe --elevation-test report.txt : with administrator rights, check that the user's files are written
