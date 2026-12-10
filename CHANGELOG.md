@@ -4,6 +4,17 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Added
+- Drive health, in the *Health* tab: every drive with its state (good, caution, bad), judged from its own SMART
+  data with the same rules as LibreHardwareHub, an SSD's life left (a hard disk's health, estimated from its
+  counters), how much was written to it, and the hours it has run. When a drive is not good, the findings that tell
+  why: sectors reallocated, pending or lost, read errors it could not fix, an attribute past the maker's limit, an
+  NVMe drive's media errors. Transfer (CRC) errors are noted apart, as they are usually the cable.
+  A notification comes when a drive goes to caution or bad, and when an SSD has under 20% and then under 10% of its
+  life left, each once. The drives are read a minute after start, then every six hours, so hard disks are not kept
+  awake. The SMART data needs administrator mode; without it, Windows' own state of each drive is shown.
+- A *Drive health* card for the Custom design: the drive doing worst, with an SSD's life left.
+
 ### Changed
 - "Hotter than normal" no longer mistakes a warm room for dust. It now compares how many degrees a part rises over
   its own idle that day for each watt it draws over idle power: its thermal resistance. A summer afternoon lifts idle

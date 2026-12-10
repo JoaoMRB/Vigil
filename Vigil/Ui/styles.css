@@ -663,3 +663,21 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 .guide-view[aria-pressed="true"] { border-color: var(--primary); background: var(--raised); }
 .guide-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px 20px; }
 .capture-note { margin: 0; padding: 12px 20px; border-top: 1px solid var(--border); }
+
+/* Drives: one row per drive; the state is a word and an icon, never the colour alone. */
+.drives { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.drive { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.drive-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive-name small { margin-left: 6px; color: var(--subtle); font-weight: 400; }
+.drive-facts, .drive-why { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.drive-why { color: var(--warn); }
+.drive[data-state="bad"] .drive-why { color: var(--err); }
+.drive-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.drive-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.drive[data-state="good"] .drive-state { color: var(--ok); }
+.drive[data-state="caution"] .drive-state { color: var(--warn); }
+.drive[data-state="bad"] .drive-state { color: var(--err); }
+.drive-life { grid-column: 1 / -1; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.drive-life i { display: block; height: 100%; border-radius: 2px; background: var(--ok); }
+.drive[data-state="caution"] .drive-life i { background: var(--warn); }
+.drive[data-state="bad"] .drive-life i { background: var(--err); }

@@ -301,6 +301,53 @@ public static class Simulator
                 HistoryReport load = byLoad.Report(day0.AddDays(20));
                 Check("history: no power reading, followed by load", () => load.CpuMethod is { Method: "load", From: 10 } && load.Cpu is { Degrees: > 10.9 and < 11.1, PerWattNow: null }, 0);
             }
+
+            // Drive health: each worsening is told once; a drive already failing when first seen is told about too.
+            {
+                var drives = new DriveHealth(() => null, keep: false);
+                var said = new List<string>();
+                drives.Worse += w => said.Add($"{w.Drive.Id}:{w.Reason}");
+                DateTime at = new(2026, 1, 1);
+                DriveHealthInfo Ssd(int life, DriveState state = DriveState.Good) =>
+                    new("ssd1", "Sample SSD", "nvme", state, life, 54000, 10000, new Dictionary<string, long>(), "smart");
+                DriveHealthInfo Hdd(DriveState state, long reallocated = 0) =>
+                    new("hdd1", "Sample HDD", "hdd", state, 100 - (int)Math.Min(40, reallocated / 2), null, 40000,
+                        new Dictionary<string, long> { ["reallocated"] = reallocated }, "smart", LifeEstimated: true);
+                drives.Update([Ssd(82), Hdd(DriveState.Good)], at);
+                Check("drives: all good, no warning", () => said.Count == 0 && drives.Latest.Count == 2, 0);
+                drives.Update([Ssd(18), Hdd(DriveState.Good)], at);
+                drives.Update([Ssd(17), Hdd(DriveState.Good)], at);
+                Check("drives: an SSD under 20% of life, told once", () => said.SequenceEqual(["ssd1:life20"]), 0);
+                drives.Update([Ssd(9), Hdd(DriveState.Caution, 12)], at);
+                drives.Update([Ssd(9), Hdd(DriveState.Unknown)], at);
+                drives.Update([Ssd(9), Hdd(DriveState.Caution, 14)], at);
+                Check("drives: under 10%, and a disk to caution, each once (an unknown reading changes nothing)",
+                    () => said.SequenceEqual(["ssd1:life20", "ssd1:life10", "hdd1:caution"]), 0);
+                drives.Update([Ssd(9), Hdd(DriveState.Bad, 300)], at);
+                drives.Update([Ssd(8, DriveState.Caution), Hdd(DriveState.Bad, 310), new("new1", "New", "ssd", DriveState.Caution, 50, null, null, new Dictionary<string, long>(), "smart")], at);
+                Check("drives: caution to bad, and a drive first seen already failing, told",
+                    () => said.Skip(3).SequenceEqual(["hdd1:bad", "ssd1:caution", "new1:caution"]), 0);
+                IReadOnlyList<DriveHealthInfo> merged = DriveHealth.Merge(
+                    [Ssd(80)],
+                    [new("other-id", "Sample SSD", "nvme", DriveState.Good, null, null, null, new Dictionary<string, long>(), "windows"),
+                     new("usb1", "USB Box", "unknown", DriveState.Unknown, null, null, null, new Dictionary<string, long>(), "windows")]);
+                Check("drives: every drive shows, SMART where it is given, Windows' state for the rest",
+                    () => merged.Count == 2 && merged[0].Source == "smart" && merged[1] is { Name: "USB Box", Source: "windows" }, 0);
+                // The verdict from the counters, as LibreHardwareHub judges them: a hard disk the reader gives no state
+                // for (unknown) with 48 sectors reallocated is caution, its life estimated at 76%; an attribute under
+                // its threshold is bad; CRC errors only explain (the cable).
+                SmartValue[] seagate = [new(0x03, 96, 0, 0), new(0x05, 100, 10, 48), new(0x09, 54, 0, 40240), new(0x0A, 100, 97, 0), new(0xC7, 200, 0, 3)];
+                var (hddState, hddFindings, hddLife) = DriveHealth.Evaluate(DriveState.Unknown, DriveHealth.Spins(seagate), seagate, null);
+                Check("drives: a hard disk with 48 sectors reallocated is caution, 76% estimated, the cable's errors only noted",
+                    () => hddState == DriveState.Caution && hddLife == 76 && hddFindings["reallocated"] == 48 && hddFindings["crc"] == 3 &&
+                        DriveHealth.PowerOnHours(seagate) == 40240, 0);
+                SmartValue[] failing = [new(0x03, 96, 0, 0), new(0x05, 5, 10, 2000), new(0x0A, 100, 97, 0)];
+                var (failState, failFindings, failLife) = DriveHealth.Evaluate(DriveState.Good, true, failing, null);
+                Check("drives: an attribute under its threshold is bad, life at most 50%",
+                    () => failState == DriveState.Bad && failFindings["belowThreshold"] == 1 && failLife <= 50, 0);
+                var (cleanState, cleanFindings, _) = DriveHealth.Evaluate(DriveState.Unknown, true, [new(0x03, 96, 0, 0), new(0x0A, 100, 97, 0)], null);
+                Check("drives: a clean hard disk is good", () => cleanState == DriveState.Good && cleanFindings.Count == 0, 0);
+            }
             seen.Clear();
             link.Plugged = false;
             Check("pulled, unannounced: NotFound after the write fails", () => display.Status == DisplayStatus.NotFound, 3000);

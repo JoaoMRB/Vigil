@@ -340,6 +340,24 @@
         </div>
       </section>
 
+      <section class="card" id="drives-card" data-tab="health" aria-labelledby="drives-title">
+        <header class="card-head">
+          <h2 id="drives-title" data-i18n="drives.title">Drives</h2>
+          <p data-i18n="drives.desc">How each drive is doing, from its own SMART data, judged as CrystalDiskInfo does. Read every six hours, and when this tab opens.</p>
+        </header>
+        <div class="field">
+          <p class="history-status" id="drives-status" role="status"></p>
+          <ul class="drives" id="drives-list"></ul>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" id="drive-warn-label" data-i18n="drives.warn">Warn when a drive wears out</span>
+            <span class="row-desc" id="drive-warn-desc" data-i18n="drives.warnDesc">A notification when a drive goes from good to caution or bad, and when an SSD has under 20% and then under 10% of its life left. Each once.</span>
+          </span>
+          <button class="switch" id="drive-warn" role="switch" aria-labelledby="drive-warn-label" aria-describedby="drive-warn-desc"></button>
+        </div>
+      </section>
+
       <section class="card" id="weather-card" data-tab="screen" aria-labelledby="weather-title">
         <header class="card-head">
           <h2 id="weather-title" data-i18n="weather.title">Weather</h2>

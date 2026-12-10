@@ -60,6 +60,7 @@ public sealed class MainForm : Form
 
         _display.StatusChanged += OnStatusChanged;
         _display.LastGameChanged += OnLastGameChanged;
+        _display.Drives.Changed += OnDrivesChanged;
         _display.Capture.CameraSeenChanged += OnCameraSeenChanged;
         _display.WindowOpened(); // the preview shows the sensors, with or without the screen
         _timer.Tick += (_, _) =>
@@ -95,6 +96,7 @@ public sealed class MainForm : Form
         {
             _display.StatusChanged -= OnStatusChanged;
             _display.LastGameChanged -= OnLastGameChanged;
+            _display.Drives.Changed -= OnDrivesChanged;
             _display.Capture.CameraSeenChanged -= OnCameraSeenChanged;
             _display.WindowClosed();
             if (_updater is not null) _updater.Changed -= OnUpdateChanged;
@@ -201,6 +203,11 @@ public sealed class MainForm : Form
                 case "history":
                     SendHistory();
                     break;
+                case "drives":
+                    // What is known now, and a fresh reading if the last one is old: it comes back through Changed.
+                    SendDrives();
+                    _display.Drives.RefreshIfOlder(TimeSpan.FromMinutes(10));
+                    break;
                 case "historyCleaned":
                     _display.History.MarkCleaned(DateTime.Now);
                     SendHistory();
@@ -244,6 +251,7 @@ public sealed class MainForm : Form
             case "checkUpdates": s.CheckUpdates = value.GetBoolean(); break;
             case "approxCpuTemp": s.ApproxCpuTemp = value.GetBoolean(); break;
             case "hotterWarning": s.HotterWarning = value.GetBoolean(); break;
+            case "driveWarning": s.DriveWarning = value.GetBoolean(); break;
             case "guideDone": s.GuideDone = value.GetBoolean(); break;
             case "gameView": s.GameView = value.GetString() ?? ""; break;
             case "capture":
@@ -517,6 +525,7 @@ public sealed class MainForm : Form
         checkUpdates = _settings.CheckUpdates,
         approxCpuTemp = _settings.ApproxCpuTemp,
         hotterWarning = _settings.HotterWarning,
+        driveWarning = _settings.DriveWarning,
         guideDone = _settings.GuideDone,
         gameView = _settings.GameView,
         capture = new
@@ -697,6 +706,35 @@ public sealed class MainForm : Form
     private void OnCameraSeenChanged()
     {
         if (IsHandleCreated && !IsDisposed) BeginInvoke(() => Post(new { type = "cameraSeen", value = _display.Capture.CameraSeen }));
+    }
+
+    /// <summary>The drives were read again.</summary>
+    private void OnDrivesChanged()
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(SendDrives);
+    }
+
+    /// <summary>The drives' health, as the Health tab lists it.</summary>
+    private void SendDrives()
+    {
+        DriveHealth drives = _display.Drives;
+        Post(new
+        {
+            type = "drives",
+            read = drives.ReadAt is { } at ? at.ToString("o") : null,
+            drives = drives.Latest.Select(d => new
+            {
+                name = d.Name,
+                kind = d.Kind,
+                state = d.State.ToString().ToLowerInvariant(),
+                life = d.Life,
+                writtenGb = d.WrittenGb is { } w ? Math.Round(w) : (double?)null,
+                hours = d.Hours,
+                lifeEstimated = d.LifeEstimated,
+                findings = d.Findings,
+                source = d.Source
+            })
+        });
     }
 
     /// <summary>A game was just summed up: the window's summary shows it instead of the sample.</summary>

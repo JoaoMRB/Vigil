@@ -81,6 +81,18 @@ internal static class Program
         int updateTest = Array.IndexOf(args, "--update-test");
         if (updateTest >= 0 && updateTest + 1 < args.Length) return UpdateTest(args[updateTest + 1]);
 
+        // Vigil.exe --drives out.txt : the drives' health as Vigil reads it (SMART in administrator mode, Windows' state
+        // otherwise), and exit.
+        int drivesCheck = Array.IndexOf(args, "--drives");
+        if (drivesCheck >= 0 && drivesCheck + 1 < args.Length)
+        {
+            using var system = new SystemSensors();
+            IReadOnlyList<DriveHealthInfo> smart = system.ReadDrives();
+            IReadOnlyList<DriveHealthInfo> windows = DriveHealth.ReadWindows();
+            File.WriteAllLines(args[drivesCheck + 1], [$"administrator: {Elevation.IsElevated}","SMART:", .. smart.Select(d => "  " + d), "Windows:", .. windows.Select(d => "  " + d)]);
+            return 0;
+        }
+
         // Vigil.exe --sensors out.txt : list every sensor the app can read on this PC and exit.
         int sensors = Array.IndexOf(args, "--sensors");
         if (sensors >= 0 && sensors + 1 < args.Length)

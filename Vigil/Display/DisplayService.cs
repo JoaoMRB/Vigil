@@ -101,6 +101,16 @@ public sealed class DisplayService : IDisposable
 
     private TemperatureHistory? _history;
 
+    /// <summary>The drives' health, read now and then (see <see cref="DriveHealth"/>); the screen's card shows the latest.</summary>
+    public DriveHealth Drives => LazyInitializer.EnsureInitialized(ref _drives, () =>
+    {
+        var drives = new DriveHealth(() => Sensors.ReadDrives(), KeepFiles);
+        drives.Changed += () => Sensors.Drives = drives.Latest;
+        return drives;
+    });
+
+    private DriveHealth? _drives;
+
     /// <summary>The weather. Only fetched while the weather view is on and a city is chosen.</summary>
     public WeatherService Weather { get; } = new();
 
@@ -225,7 +235,11 @@ public sealed class DisplayService : IDisposable
     /// <summary>Raised on the display thread whenever <see cref="Status"/> changes.</summary>
     public event Action? StatusChanged;
 
-    public void Start() => _thread.Start();
+    public void Start()
+    {
+        _thread.Start();
+        Drives.Start();
+    }
 
     /// <summary>Call after changing the settings: the next frame uses them.</summary>
     public void ApplySettings()
@@ -313,6 +327,7 @@ public sealed class DisplayService : IDisposable
         Media.Dispose();
         Capture.Dispose();
         _history?.Dispose();
+        _drives?.Dispose();
         _stop.Dispose();
         _wake.Dispose();
         _readyToSleep.Dispose();

@@ -28,7 +28,8 @@ Vigil/
   Settings.cs       the settings file and the start-up entry
   DataFiles.cs      the other files next to it (last game, temperature history), written the safe way
   GameSummary.cs    the summary after a game: its settings, the recorder, the numbers
-  TemperatureHistory.cs  daily temperatures by load band, and the "hotter than normal" check
+  TemperatureHistory.cs  daily temperatures by power over idle (and by load), and the "hotter than normal" check
+  DriveHealth.cs         the drives' health (SMART or Windows' state) every six hours, and its warnings
   CaptureWatch.cs   whether the microphone or the camera is in use (Windows' own record of it)
   Simulator.cs      --simulate and --simulate-test
   Log.cs            the log in %LocalAppData%\Vigil\logs
@@ -43,6 +44,7 @@ docs/images/        the README's pictures (see below)
 ```powershell
 Vigil.exe --png out.png --view system --design dashboard --sample   # draw one screen to a file
 Vigil.exe --sensors sensors.txt                                     # list every sensor found on this PC
+Vigil.exe --drives drives.txt                                       # the drives' health: SMART (as administrator) and Windows' state
 Vigil.exe --window-png out.png [--tall] [--script "js"]             # capture the settings window
 Vigil.exe --simulate                                                # a pretend display in a window
 Vigil.exe --simulate-test report.txt                                # the link logic, PASS or FAIL per case

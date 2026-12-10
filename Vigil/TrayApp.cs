@@ -47,6 +47,19 @@ public sealed class TrayApp : ApplicationContext
                 ("degrees", Math.Round(hotter.Degrees).ToString(CultureInfo.CurrentCulture))), ToolTipIcon.Warning);
         });
 
+        _display.Drives.Worse += warning => _ui.BeginInvoke(() =>
+        {
+            if (!_settings.DriveWarning) return;
+            (string, string) drive = ("drive", warning.Drive.Name);
+            string text = warning.Reason switch
+            {
+                "bad" => UiText.Get("tray.driveBad", drive),
+                "caution" => UiText.Get("tray.driveCaution", drive),
+                _ => UiText.Get("tray.driveLife", drive, ("life", (warning.Drive.Life ?? 0).ToString(CultureInfo.CurrentCulture)))
+            };
+            _tray.ShowBalloonTip(15000, "Vigil", text, ToolTipIcon.Warning);
+        });
+
         _autostartItem = new ToolStripMenuItem(UiText.Get("tray.autostart")) { CheckOnClick = true };
         _autostartItem.Click += (_, _) => Autostart.Set(_autostartItem.Checked, _settings);
 

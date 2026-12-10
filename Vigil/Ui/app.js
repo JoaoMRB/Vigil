@@ -94,6 +94,9 @@ function receive(message) {
     case 'history':
       showHistory(message);
       break;
+    case 'drives':
+      showDrives(message);
+      break;
     case 'summaryThumb':
       $('summary-thumb').src = message.image;
       // The last real game, or the sample until there is one.
@@ -464,7 +467,10 @@ function showTab(id) {
   }
   for (const card of document.querySelectorAll('.panel > .card[data-tab]')) card.classList.toggle('off-tab', card.dataset.tab !== id);
   document.querySelector('.panel').scrollTop = 0;
-  if (id === 'health') send({ type: 'history' });
+  if (id === 'health') {
+    send({ type: 'history' });
+    send({ type: 'drives' });
+  }
 }
 
 /** Tabs with one tab stop and arrow keys between them (WAI-ARIA tabs pattern). */
@@ -566,8 +572,84 @@ const HISTORY_SERIES = [
 let history = null;
 let clearArmed = 0;
 
+/** The Drives card: one row per drive, its state as a word, its life as a bar, and why when it is not good. */
+function showDrives(message) {
+  const list = $('drives-list'), status = $('drives-status');
+  const number = new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 0 });
+  const amount = gb => (gb >= 1000
+    ? new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 1 }).format(gb / 1000) + ' TB'
+    : number.format(gb) + ' GB');
+  list.replaceChildren();
+  const drives = message.drives || [];
+  if (!message.read) status.textContent = t('drives.reading');
+  else if (!drives.length) status.textContent = t('drives.none');
+  else if (drives.every(d => d.source === 'windows')) status.textContent = t('drives.windowsOnly');
+  else status.textContent = t('drives.read', { time: new Date(message.read).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' }) });
+  status.dataset.state = drives.some(d => d.state === 'caution' || d.state === 'bad') ? 'warn' : '';
+
+  for (const d of drives) {
+    const item = document.createElement('li');
+    item.className = 'drive';
+    item.dataset.state = d.state;
+    const name = document.createElement('span');
+    name.className = 'drive-name';
+    name.textContent = d.name;
+    if (['nvme', 'ssd', 'hdd'].includes(d.kind)) {
+      const kind = document.createElement('small');
+      kind.textContent = t({ nvme: 'drives.kind.nvme', ssd: 'drives.kind.ssd', hdd: 'drives.kind.hdd' }[d.kind]);
+      name.append(kind);
+    }
+    const state = document.createElement('span');
+    state.className = 'drive-state';
+    state.textContent = t({ good: 'drives.state.good', caution: 'drives.state.caution', bad: 'drives.state.bad' }[d.state] ?? 'drives.state.unknown');
+    item.append(name, state);
+
+    const facts = [];
+    if (d.life != null) facts.push(t(d.lifeEstimated ? 'drives.lifeEstimated' : 'drives.life', { life: number.format(d.life) }));
+    if (d.writtenGb != null) facts.push(t('drives.written', { amount: amount(d.writtenGb) }));
+    if (d.hours != null) facts.push(t('drives.hours', { hours: number.format(d.hours) }));
+    if (facts.length) {
+      const line = document.createElement('span');
+      line.className = 'drive-facts';
+      line.textContent = facts.join(' · ');
+      item.append(line);
+    }
+    // What made it caution or bad: the counts that tell a failing drive. The cable's errors come after, as a note.
+    const found = d.findings || {};
+    const why = [
+      ['belowThreshold', 'drives.belowThreshold'], ['reallocated', 'drives.reallocated'], ['pending', 'drives.pending'],
+      ['uncorrectable', 'drives.uncorrectable'], ['reportedUncorrectable', 'drives.reportedUncorrectable'],
+      ['spinRetry', 'drives.spinRetry'], ['mediaErrors', 'drives.mediaErrors']
+    ].filter(([id]) => found[id] > 0).map(([id, key]) => t(key, { count: number.format(found[id]) }));
+    if (why.length) {
+      const line = document.createElement('span');
+      line.className = 'drive-why';
+      line.textContent = why.join(' · ');
+      item.append(line);
+    }
+    if (found.crc > 0) {
+      const line = document.createElement('span');
+      line.className = 'drive-facts';
+      // On a drive that is failing anyway, the errors may well be the drive's own: the cable is not blamed then.
+      line.textContent = t(d.state === 'good' ? 'drives.crc' : 'drives.crcFailing', { count: number.format(found.crc) });
+      item.append(line);
+    }
+    if (d.life != null) {
+      const bar = document.createElement('span');
+      bar.className = 'drive-life';
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('i');
+      fill.style.width = Math.max(0, Math.min(100, d.life)) + '%';
+      bar.append(fill);
+      item.append(bar);
+    }
+    list.append(item);
+  }
+}
+
 function buildHistory() {
   bindSwitch($('hotter'), on => set('hotterWarning', on));
+  bindSwitch($('drive-warn'), on => set('driveWarning', on));
   $('history-cleaned').addEventListener('click', () => {
     send({ type: 'historyCleaned' });
     $('history-cleaned').dataset.state = 'done';
@@ -852,6 +934,7 @@ function sync() {
   setSwitch($('updates'), settings.checkUpdates);
   setSwitch($('approx'), settings.approxCpuTemp);
   setSwitch($('hotter'), settings.hotterWarning);
+  setSwitch($('drive-warn'), settings.driveWarning);
   $('orientation').value = settings.orientation;
   document.body.classList.toggle('portrait', settings.orientation.startsWith('portrait'));
   for (const img of [$('preview'), $('summary-thumb'), ...document.querySelectorAll('.design-thumb')]) {
