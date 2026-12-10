@@ -93,7 +93,7 @@
   "drives.uncorrectable": "{count} secteurs perdus",
   "drives.mediaErrors": "{count} erreurs de données",
   "drives.warn": "Prévenir quand un disque s’use",
-  "drives.warnDesc": "Une notification quand un disque passe de bon à attention ou mauvais, et quand il reste à un SSD moins de 20 % puis moins de 10 % de durée de vie. Chacune une seule fois.",
+  "drives.warnDesc": "Une notification quand un disque passe de bon à attention ou mauvais, et quand il reste à un SSD moins de 20 % puis moins de 10 % de vie : chacune une seule fois. Ensuite, un disque dur déjà en attention ne prévient à nouveau que si sa santé baisse encore de 5 points, de combien à combien et depuis quand.",
   "drives.lifeEstimated": "{life} % de santé (estimée)",
   "drives.belowThreshold": "{count} valeurs SMART sous la limite du fabricant",
   "drives.reportedUncorrectable": "{count} erreurs de lecture non corrigées",
@@ -107,6 +107,7 @@
   "tray.driveLife": "{drive} : il lui reste {life} % de durée de vie. Prévois de le remplacer et garde une sauvegarde.",
   "tray.driveBad": "{drive} : ses données SMART indiquent qu’il est en train de lâcher. Sauvegarde tes fichiers maintenant.",
   "tray.driveCaution": "{drive} : ses données SMART montrent des signes d’usure. Sauvegarde ce qui compte et ouvre Vigil pour voir pourquoi.",
+  "tray.driveDrop": "{drive} : sa santé est passée de {from} % à {to} % depuis le {date}. Sauvegarde ce qui compte.",
   "controls.nightDimmed": "Réduite à {value} % la nuit, jusqu’à {time}.",
 
   "update.titleDefault": "Une nouvelle version est disponible",

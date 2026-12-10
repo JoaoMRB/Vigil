@@ -11,7 +11,10 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   why: sectors reallocated, pending or lost, read errors it could not fix, an attribute past the maker's limit, an
   NVMe drive's media errors. Transfer (CRC) errors are noted apart, as they are usually the cable.
   A notification comes when a drive goes to caution or bad, and when an SSD has under 20% and then under 10% of its
-  life left, each once. The drives are read on their own only while something uses them (the Drives view, the
+  life left, each once. After that, a hard disk already in caution is told about again only when its estimated
+  health drops 5 points more, with from what, to what and since when. A reading of Windows' own state (without
+  administrator mode) never undoes what was told, so the same warning does not come back after one.
+  The drives are read on their own only while something uses them (the Drives view, the
   Custom card, the warnings): shortly after start, then every six hours. Otherwise only with the card's *Read now*
   button; opening the tab reads nothing. A hard disk that is resting
   is never woken up to be read: Vigil asks Windows whether it spins first, and keeps its last reading if not. The
@@ -32,6 +35,8 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 - With *During a game: System* and no System view among the views, the sensors now start with the game instead of
   running all along waiting for one. They are most of the memory Vigil takes: about 44 MB down to 19 MB while the
   screen shows only the clock.
+- Closing the settings window gives its memory back to Windows a few seconds later, instead of keeping it reserved
+  for the next time it opens.
 - "Hotter than normal" no longer mistakes a warm room for dust. It now compares how many degrees a part rises over
   its own idle that day for each watt it draws over idle power: its thermal resistance. A summer afternoon lifts idle
   and load alike, and a heavier game draws more watts, and both cancel out. The warning gives the degrees per watt

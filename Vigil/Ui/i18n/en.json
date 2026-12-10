@@ -93,7 +93,7 @@
   "drives.uncorrectable": "{count} sectors lost",
   "drives.mediaErrors": "{count} media errors",
   "drives.warn": "Warn when a drive wears out",
-  "drives.warnDesc": "A notification when a drive goes from good to caution or bad, and when an SSD has under 20% and then under 10% of its life left. Each once.",
+  "drives.warnDesc": "A notification when a drive goes from good to caution or bad, and when an SSD has under 20% and then under 10% of its life left: each once. After that, a hard disk already in caution is only told about again when its health drops 5 points more, from what to what and since when.",
   "drives.lifeEstimated": "{life}% health (estimated)",
   "drives.belowThreshold": "{count} SMART values past the maker’s limit",
   "drives.reportedUncorrectable": "{count} read errors it could not fix",
@@ -107,6 +107,7 @@
   "tray.driveLife": "{drive}: {life}% of its life left. Plan to replace it, and keep a backup.",
   "tray.driveBad": "{drive}: its SMART data says it is failing. Back up your files now.",
   "tray.driveCaution": "{drive}: its SMART data shows signs of wear. Back up what matters, and open Vigil to see why.",
+  "tray.driveDrop": "{drive}: its health dropped from {from}% to {to}% since {date}. Back up what matters.",
   "controls.nightDimmed": "Dimmed to {value}% at night, until {time}.",
 
   "update.titleDefault": "A new version is available",

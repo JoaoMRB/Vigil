@@ -32,7 +32,9 @@ public sealed record DriveHealthInfo(
 public readonly record struct SmartValue(byte Id, byte Current, byte Threshold, ulong Raw);
 
 /// <summary>Why a warning came: the state got worse, or an SSD's life went under 20% or 10%.</summary>
-public sealed record DriveWarning(DriveHealthInfo Drive, string Reason);
+/// <param name="From">For "drop": the health at the last warning (or when first read).</param>
+/// <param name="Since">For "drop": when that was.</param>
+public sealed record DriveWarning(DriveHealthInfo Drive, string Reason, int? From = null, DateTime? Since = null);
 
 /// <summary>What the warnings have already said about each drive, so each comes once, across restarts.</summary>
 public sealed class DriveHealthData
@@ -41,7 +43,9 @@ public sealed class DriveHealthData
 }
 
 /// <param name="Life">The lowest life step warned about: 100 (none yet), 20 or 10.</param>
-public sealed record DriveMark(DriveState State, int Life);
+/// <param name="Health">A hard disk's estimated health when last told (or first read), to warn when it drops again.</param>
+/// <param name="HealthAt">When that was.</param>
+public sealed record DriveMark(DriveState State, int Life, int? Health = null, DateTime? HealthAt = null);
 
 /// <summary>
 /// Reads the drives' health now and then, and warns when one gets worse. A drive's health changes over weeks, and
@@ -155,7 +159,7 @@ public sealed class DriveHealth : IDisposable
         {
             Latest = drives;
             ReadAt = now;
-            warnings.AddRange(Check(drives));
+            warnings.AddRange(Check(drives, now));
         }
         foreach (DriveWarning warning in warnings)
         {
@@ -167,7 +171,10 @@ public sealed class DriveHealth : IDisposable
 
     /// <summary>What got worse since the marks; the marks follow the drives both ways, so a drive that gets better and
     /// then worse again is warned about again.</summary>
-    private List<DriveWarning> Check(IReadOnlyList<DriveHealthInfo> drives)
+    /// <summary>How many points a hard disk's health must drop since the last warning to warn again.</summary>
+    public const int HealthDrop = 5;
+
+    private List<DriveWarning> Check(IReadOnlyList<DriveHealthInfo> drives, DateTime now)
     {
         var warnings = new List<DriveWarning>();
         bool changed = false;
@@ -177,6 +184,9 @@ public sealed class DriveHealth : IDisposable
             // A drive seen for the first time is compared with a good one: one that is already failing is told about.
             DriveMark before = Data.Marks.TryGetValue(drive.Id, out DriveMark? m) ? m : new DriveMark(DriveState.Good, 100);
             DriveState state = drive.State == DriveState.Unknown ? before.State : drive.State;
+            // Windows' own state knows less than SMART (without administrator mode, a worn disk is "healthy" to it): it
+            // can raise a mark, never lower one, or the next SMART reading would warn about the same wear again.
+            if (drive.Source == "windows" && state < before.State) state = before.State;
             if (state > before.State) warnings.Add(new DriveWarning(drive, state == DriveState.Bad ? "bad" : "caution"));
 
             // A hard disk's life is an estimate from the same counters that already raise its state: only an SSD's counts.
@@ -184,7 +194,24 @@ public sealed class DriveHealth : IDisposable
             // The state's warning already says it; the life's would only repeat it.
             if (lifeStep < before.Life && state <= before.State) warnings.Add(new DriveWarning(drive, $"life{lifeStep}"));
 
-            var mark = new DriveMark(state, lifeStep);
+            // A hard disk already told about: warned again only when its health drops further, by some points since
+            // the last warning, so a failing disk is followed without the same warning every day.
+            int? health = before.Health;
+            DateTime? healthAt = before.HealthAt;
+            // Only a reading that knows (SMART, with a state): an unknown one would move the baseline for nothing.
+            if (drive.Life is { } estimate && drive.LifeEstimated && drive.State != DriveState.Unknown && drive.Source != "windows")
+            {
+                bool drop = health is { } was && estimate <= was - HealthDrop;
+                if (drop && state <= before.State) warnings.Add(new DriveWarning(drive, "drop", health, healthAt));
+                // The baseline moves when told, or up; small drops add up until they reach the step.
+                if (health is null || drop || estimate > health)
+                {
+                    health = estimate;
+                    healthAt = now;
+                }
+            }
+
+            var mark = new DriveMark(state, lifeStep, health, healthAt);
             if (mark != m)
             {
                 Data.Marks[drive.Id] = mark;

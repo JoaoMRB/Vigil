@@ -383,6 +383,21 @@ public static class Simulator
                 bool on = scheduled.Scheduled;
                 scheduled.SetScheduled(false);
                 Check("drives: the readings stop when nothing uses them", () => on && !scheduled.Scheduled, 0);
+                // A worn hard disk: told once, not again when a Windows-only reading comes between; then told again only
+                // when its health drops five points more.
+                var worn = new DriveHealth(() => [], keep: false);
+                var heard = new List<DriveWarning>();
+                worn.Worse += heard.Add;
+                DriveHealthInfo WornHdd(DriveState state, int? health, string source) =>
+                    new("S1", "Old HDD", "hdd", state, health, null, null, new Dictionary<string, long>(), source, LifeEstimated: true);
+                DateTime week = new(2026, 12, 3);
+                worn.Update([WornHdd(DriveState.Caution, 46, "smart")], week);
+                worn.Update([WornHdd(DriveState.Good, null, "windows")], week.AddHours(1));
+                worn.Update([WornHdd(DriveState.Caution, 44, "smart")], week.AddDays(2));
+                int beforeDrop = heard.Count;
+                worn.Update([WornHdd(DriveState.Caution, 41, "smart")], week.AddDays(7));
+                Check("drives: a worn disk told once, then again only when its health drops 5 points, from when",
+                    () => beforeDrop == 1 && heard.Count == 2 && heard[1] is { Reason: "drop", From: 46, Drive.Life: 41 } && heard[1].Since == week, 0);
             }
             seen.Clear();
             link.Plugged = false;

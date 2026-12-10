@@ -93,7 +93,7 @@
   "drives.uncorrectable": "{count} setores perdidos",
   "drives.mediaErrors": "{count} erros de dados",
   "drives.warn": "Avisar quando um disco se desgasta",
-  "drives.warnDesc": "Uma notificação quando um disco passa de bom a atenção ou mau, e quando um SSD fica com menos de 20% e depois menos de 10% de vida. Cada uma só uma vez.",
+  "drives.warnDesc": "Uma notificação quando um disco passa de bom a atenção ou mau, e quando um SSD fica com menos de 20% e depois menos de 10% de vida: cada uma só uma vez. Depois disso, um disco rígido já em atenção só volta a avisar quando a saúde desce mais 5 pontos, de quanto para quanto e desde quando.",
   "drives.lifeEstimated": "{life}% de saúde (estimada)",
   "drives.belowThreshold": "{count} valores SMART abaixo do limite do fabricante",
   "drives.reportedUncorrectable": "{count} erros de leitura que não conseguiu corrigir",
@@ -107,6 +107,7 @@
   "tray.driveLife": "{drive}: resta {life}% de vida. Planeia substituí-lo e mantém uma cópia de segurança.",
   "tray.driveBad": "{drive}: os dados SMART dizem que está a falhar. Faz já cópia dos teus ficheiros.",
   "tray.driveCaution": "{drive}: os dados SMART mostram sinais de desgaste. Faz cópia do que importa e abre o Vigil para ver porquê.",
+  "tray.driveDrop": "{drive}: a saúde desceu de {from}% para {to}% desde {date}. Faz cópia do que importa.",
   "controls.nightDimmed": "Reduzido para {value}% durante a noite, até às {time}.",
 
   "update.titleDefault": "Há uma nova versão disponível",

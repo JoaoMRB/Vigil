@@ -93,7 +93,7 @@
   "drives.uncorrectable": "{count} Sektoren verloren",
   "drives.mediaErrors": "{count} Datenfehler",
   "drives.warn": "Warnen, wenn ein Laufwerk verschleißt",
-  "drives.warnDesc": "Eine Benachrichtigung, wenn ein Laufwerk von gut zu Vorsicht oder schlecht wechselt und wenn eine SSD unter 20 % und dann unter 10 % Restlebensdauer fällt. Jede nur einmal.",
+  "drives.warnDesc": "Eine Benachrichtigung, wenn ein Laufwerk von gut zu Achtung oder schlecht wechselt und wenn eine SSD unter 20 % und dann unter 10 % Lebensdauer hat: jeweils einmal. Danach meldet sich eine Festplatte, die schon auf Achtung steht, erst wieder, wenn ihr Zustand um weitere 5 Punkte sinkt, von wie viel auf wie viel und seit wann.",
   "drives.lifeEstimated": "{life} % Zustand (geschätzt)",
   "drives.belowThreshold": "{count} SMART-Werte unter der Grenze des Herstellers",
   "drives.reportedUncorrectable": "{count} nicht behebbare Lesefehler",
@@ -107,6 +107,7 @@
   "tray.driveLife": "{drive}: noch {life} % Restlebensdauer. Plane den Austausch und halte eine Sicherung bereit.",
   "tray.driveBad": "{drive}: Die SMART-Daten melden einen Ausfall. Sichere jetzt deine Dateien.",
   "tray.driveCaution": "{drive}: Die SMART-Daten zeigen Verschleiß. Sichere Wichtiges und öffne Vigil, um den Grund zu sehen.",
+  "tray.driveDrop": "{drive}: Der Zustand ist seit {date} von {from} % auf {to} % gesunken. Sichere Wichtiges.",
   "controls.nightDimmed": "Nachts auf {value} % gedimmt, bis {time}.",
 
   "update.titleDefault": "Eine neue Version ist verfügbar",
