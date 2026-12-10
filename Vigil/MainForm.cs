@@ -715,7 +715,7 @@ public sealed class MainForm : Form
     /// <summary>The drives were read again.</summary>
     private void OnDrivesChanged()
     {
-        if (IsHandleCreated && !IsDisposed) BeginInvoke(SendDrives);
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(() => SendDrives());
     }
 
     /// <summary>The drives' health, as the Health tab lists it.</summary>
