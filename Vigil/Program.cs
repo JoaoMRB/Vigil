@@ -89,7 +89,9 @@ internal static class Program
             using var system = new SystemSensors();
             IReadOnlyList<DriveHealthInfo> smart = system.ReadDrives();
             IReadOnlyList<DriveHealthInfo> windows = DriveHealth.ReadWindows();
-            File.WriteAllLines(args[drivesCheck + 1], [$"administrator: {Elevation.IsElevated}","SMART:", .. smart.Select(d => "  " + d), "Windows:", .. windows.Select(d => "  " + d)]);
+            File.WriteAllLines(args[drivesCheck + 1], [$"administrator: {Elevation.IsElevated}","SMART:", .. smart.Select(d => "  " + d), "Windows:", .. windows.Select(d => "  " + d),
+                "Volumes:", .. DriveSpace.ReadVolumes().Select(v => "  " + v),
+                "Resting:", .. Enumerable.Range(0, 8).Select(n => (n, DriveSpace.IsAsleep(n))).Where(p => p.Item2 is not null).Select(p => $"  PhysicalDrive{p.n}: {p.Item2}")]);
             return 0;
         }
 
@@ -281,6 +283,7 @@ internal static class Program
             "weather" => ScreenView.Weather,
             "world" => ScreenView.World,
             "music" => ScreenView.Music,
+            "drives" => ScreenView.Drives,
             "summary" => ScreenView.GameSummary,
             _ => ScreenView.Clock
         };
@@ -344,7 +347,20 @@ internal static class Program
         // --capture mic,muted,cam : the microphone (muted or not) and the camera in use, to draw the warning.
         string[] capture = Option(args, "--capture")?.Split(',') ?? [];
         CaptureState? inUse = capture.Length == 0 ? null : new CaptureState(capture.Contains("mic"), capture.Contains("muted"), capture.Contains("cam"));
-        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse));
+        // --drive-count N : that many made-up drives (with --sample); otherwise this PC's, read now.
+        IReadOnlyList<DriveCard>? drives = null;
+        if (view == ScreenView.Drives)
+        {
+            drives = args.Contains("--sample") ? DriveSamples.Make(int.TryParse(Option(args, "--drive-count"), out int n) ? Math.Clamp(n, 1, 30) : 4)
+                : DriveCard.Build(Merge(), DriveSpace.ReadVolumes(), ScreenText.ForCurrentCulture().DriveName);
+
+            IReadOnlyList<DriveHealthInfo> Merge()
+            {
+                using var drivesSensors = new SystemSensors();
+                return DriveHealth.Merge(drivesSensors.ReadDrives(), DriveHealth.ReadWindows());
+            }
+        }
+        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse, drives));
         using SKData data = renderer.Bitmap.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(path, data.ToArray());
         return 0;

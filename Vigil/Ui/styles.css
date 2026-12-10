@@ -117,7 +117,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* The screen turned off from the window: the preview stays, faded, to show what comes back. */
 .preview { position: relative; }
-.preview img { transition: opacity .2s var(--ease), filter .2s var(--ease); }
+.preview img { transition: opacity .2s var(--ease), filter .2s var(--ease); filter: brightness(var(--dim, 1)); }
 .preview[data-off="true"] img { opacity: .3; filter: grayscale(1); }
 .preview[data-off="true"]::after {
   content: "Screen off";

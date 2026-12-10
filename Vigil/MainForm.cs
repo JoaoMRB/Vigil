@@ -25,7 +25,7 @@ public sealed class MainForm : Form
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>The views, in the window's order. Their names are among the page's texts (view.&lt;id&gt;.name).</summary>
-    private static readonly string[] Views = ["clock", "system", "weather", "world", "music"];
+    private static readonly string[] Views = ["clock", "system", "weather", "world", "music", "drives"];
 
     private readonly Settings _settings;
     private readonly DisplayService _display;
@@ -204,9 +204,13 @@ public sealed class MainForm : Form
                     SendHistory();
                     break;
                 case "drives":
-                    // What is known now, and a fresh reading if the last one is old: it comes back through Changed.
+                    // What is known now: opening the tab reads nothing, the Read button does.
                     SendDrives();
-                    _display.Drives.RefreshIfOlder(TimeSpan.FromMinutes(10));
+                    break;
+                case "readDrives":
+                    // The reading comes back through Changed.
+                    ThreadPool.QueueUserWorkItem(_ => _display.Drives.Refresh());
+                    SendDrives(reading: true);
                     break;
                 case "historyCleaned":
                     _display.History.MarkCleaned(DateTime.Now);
@@ -715,12 +719,14 @@ public sealed class MainForm : Form
     }
 
     /// <summary>The drives' health, as the Health tab lists it.</summary>
-    private void SendDrives()
+    private void SendDrives(bool reading = false)
     {
         DriveHealth drives = _display.Drives;
         Post(new
         {
             type = "drives",
+            reading = reading || drives.Reading,
+            today = drives.ReadAt?.Date == DateTime.Today,
             read = drives.ReadAt is { } at ? at.ToString("o") : null,
             drives = drives.Latest.Select(d => new
             {
@@ -732,7 +738,8 @@ public sealed class MainForm : Form
                 hours = d.Hours,
                 lifeEstimated = d.LifeEstimated,
                 findings = d.Findings,
-                source = d.Source
+                source = d.Source,
+                asleep = d.Asleep
             })
         });
     }

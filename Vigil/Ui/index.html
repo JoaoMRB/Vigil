@@ -343,10 +343,13 @@
       <section class="card" id="drives-card" data-tab="health" aria-labelledby="drives-title">
         <header class="card-head">
           <h2 id="drives-title" data-i18n="drives.title">Drives</h2>
-          <p data-i18n="drives.desc">How each drive is doing, from its own SMART data, judged as CrystalDiskInfo does. Read every six hours, and when this tab opens.</p>
+          <p data-i18n="drives.desc">How each drive is doing, from its own SMART data.</p>
         </header>
         <div class="field">
-          <p class="history-status" id="drives-status" role="status"></p>
+          <div class="field-head">
+            <p class="history-status" id="drives-status" role="status"></p>
+            <button class="button" type="button" id="drives-read" data-i18n="drives.readNow">Read now</button>
+          </div>
           <ul class="drives" id="drives-list"></ul>
         </div>
         <div class="row">

@@ -347,6 +347,42 @@ public static class Simulator
                     () => failState == DriveState.Bad && failFindings["belowThreshold"] == 1 && failLife <= 50, 0);
                 var (cleanState, cleanFindings, _) = DriveHealth.Evaluate(DriveState.Unknown, true, [new(0x03, 96, 0, 0), new(0x0A, 100, 97, 0)], null);
                 Check("drives: a clean hard disk is good", () => cleanState == DriveState.Good && cleanFindings.Count == 0, 0);
+
+                // The Drives view: its layout follows how many drives there are; the ones not good come first; more
+                // than fit take turns, page by page.
+                Check("drives view: one big, two in rows, four in a grid, more in a list (upright: rows up to four)",
+                    () => DrivesLayout.For(1, false).Mode == "big" && DrivesLayout.For(2, false).Mode == "rows" &&
+                        DrivesLayout.For(3, false).Mode == "grid" && DrivesLayout.For(4, false).Mode == "grid" &&
+                        DrivesLayout.For(5, false).Mode == "list" && DrivesLayout.For(4, true).Mode == "rows" && DrivesLayout.For(5, true).Mode == "list", 0);
+                IReadOnlyList<DriveCard> cards = DriveCard.Build(
+                    [new("a", "Good SSD", "nvme", DriveState.Good, 90, null, null, new Dictionary<string, long>(), "smart", Disk: 0),
+                     new("b", "Old HDD", "hdd", DriveState.Caution, 46, null, null, new Dictionary<string, long>(), "smart", LifeEstimated: true, Disk: 1)],
+                    [new DriveVolume('C', "", 0, 1000, 600), new DriveVolume('D', "", 0, 1000, 400), new DriveVolume('E', "", 1, 2000, 1500),
+                     new DriveVolume('G', "", 2, 500, 250)],
+                    n => $"Disk {n}");
+                Check("drives view: the failing drive first, volumes added up by drive, a drive only a volume tells of still shown",
+                    () => cards.Count == 3 && cards[0].Name == "Old HDD" && cards[1] is { Name: "Good SSD", Letters: "C: D:", UsedBytes: 1000, TotalBytes: 2000 } &&
+                        cards[2].Name == "Disk 2", 0);
+                IReadOnlyList<DriveCard> twelve = DriveSamples.Make(12);
+                DrivesLayout list = DrivesLayout.For(12, false);
+                Check("drives view: twelve drives in pages of seven, the second page the other five",
+                    () => DrivesLayout.Page(twelve, list, DateTime.UnixEpoch).Count == 7 &&
+                        DrivesLayout.Page(twelve, list, DateTime.UnixEpoch.AddSeconds(DrivesLayout.PageSeconds)).Count == 5, 0);
+                var withDrives = new Settings { Views = ["clock", "drives"] };
+                Check("drives view: takes its turn once there are drives, skipped before",
+                    () => DisplayService.ReadyViews(withDrives, ScreenData.Empty with { Drives = cards }).Contains(ScreenView.Drives) &&
+                        !DisplayService.ReadyViews(withDrives, ScreenData.Empty).Contains(ScreenView.Drives), 0);
+                Check("drives: read on their own only while something uses them",
+                    () => !DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["clock", "system"] }) &&
+                        DisplayService.DrivesWanted(new Settings { DriveWarning = true, Views = ["clock"] }) &&
+                        DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["drives"] }) &&
+                        DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["system"], SystemDesign = "custom", CustomTiles = ["cpu-temp", "drive-health"] }) &&
+                        !DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["clock"], SystemDesign = "custom", CustomTiles = ["drive-health"] }), 0);
+                var scheduled = new DriveHealth(() => [], keep: false);
+                scheduled.SetScheduled(true);
+                bool on = scheduled.Scheduled;
+                scheduled.SetScheduled(false);
+                Check("drives: the readings stop when nothing uses them", () => on && !scheduled.Scheduled, 0);
             }
             seen.Clear();
             link.Plugged = false;

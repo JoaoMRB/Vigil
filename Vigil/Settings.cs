@@ -155,7 +155,7 @@ public sealed class Settings
     /// </summary>
     public void Save() => DataFiles.WriteSafely(FilePath, JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions));
 
-    public static readonly string[] AllViews = ["clock", "system", "weather", "world", "music"];
+    public static readonly string[] AllViews = ["clock", "system", "weather", "world", "music", "drives"];
 
     /// <summary>Repairs whatever a hand-edited or older file got wrong.</summary>
     public void Normalise()

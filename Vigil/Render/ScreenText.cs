@@ -43,6 +43,30 @@ public sealed class ScreenText
     /// <summary>The label under one of the summary's numbers, by its id ("cpu-temp-max" → "CPU MAX").</summary>
     public string GameSummaryLabel(string item) => Get($"SCREEN.SUMMARY.{item.ToUpperInvariant().Replace('-', '_')}");
 
+    /// <summary>Over the Drives view: "DRIVES".</summary>
+    public string DrivesTitle => Get("SCREEN.DRIVES.TITLE");
+
+    /// <summary>A drive the health reading has not named yet: "Disk 2".</summary>
+    public string DriveName(int disk) => Get("SCREEN.DRIVES.DISK").Replace("{n}", disk.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>"free", after an amount of space.</summary>
+    public string DriveFree => Get("SCREEN.DRIVES.FREE");
+
+    /// <summary>"LIFE" (an SSD's own figure) or "HEALTH" (a hard disk's, estimated).</summary>
+    public string DriveLife(bool estimated) => Get(estimated ? "SCREEN.DRIVES.HEALTH" : "SCREEN.DRIVES.LIFE");
+
+    /// <summary>A hard disk spun down, not woken to be read: "RESTING".</summary>
+    public string DriveResting => Get("SCREEN.DRIVES.RESTING");
+
+    /// <summary>The state in a word: "OK", "CAUTION", "BAD".</summary>
+    public string DriveState(Vigil.DriveState state) => Get(state switch
+    {
+        Vigil.DriveState.Good => "SCREEN.DRIVES.GOOD",
+        Vigil.DriveState.Caution => "SCREEN.DRIVES.CAUTION",
+        Vigil.DriveState.Bad => "SCREEN.DRIVES.BAD",
+        _ => "SCREEN.DRIVES.UNKNOWN"
+    });
+
     /// <summary>"Clear sky", "Rain"... for a <see cref="WeatherNow.Condition"/>.</summary>
     public string WeatherCondition(string condition) => Get(condition switch
     {

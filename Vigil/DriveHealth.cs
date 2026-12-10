@@ -20,9 +20,13 @@ public enum DriveState { Unknown, Good, Caution, Bad }
 /// <param name="Findings">What was found, by kind, with its count (see <see cref="DriveHealth.Evaluate"/>).</param>
 /// <param name="Source">"smart" (the drive's own data) or "windows" (Windows' state only).</param>
 /// <param name="LifeEstimated">The life is a hard disk's, estimated from its counters, not a figure the drive keeps.</param>
+/// <param name="Disk">Windows' number for the drive (PhysicalDrive0, 1...), which ties it to its letters.</param>
+/// <param name="Temp">Its temperature at the reading, in °C, when the drive gives it.</param>
+/// <param name="Asleep">A hard disk that was resting: it was not woken, and the values are the last ones read.</param>
 public sealed record DriveHealthInfo(
     string Id, string Name, string Kind, DriveState State, int? Life, double? WrittenGb, long? Hours,
-    IReadOnlyDictionary<string, long> Findings, string Source, bool LifeEstimated = false);
+    IReadOnlyDictionary<string, long> Findings, string Source, bool LifeEstimated = false, int? Disk = null, int? Temp = null,
+    bool Asleep = false);
 
 /// <summary>One ATA SMART attribute: its id, normalized value and the vendor's threshold for it, and its raw value.</summary>
 public readonly record struct SmartValue(byte Id, byte Current, byte Threshold, ulong Raw);
@@ -48,7 +52,7 @@ public sealed record DriveMark(DriveState State, int Life);
 public sealed class DriveHealth : IDisposable
 {
     public const string FileName = "drive-health.json";
-    private static readonly TimeSpan FirstRead = TimeSpan.FromMinutes(1), ReadEvery = TimeSpan.FromHours(6);
+    private static readonly TimeSpan FirstRead = TimeSpan.FromSeconds(15), ReadEvery = TimeSpan.FromHours(6);
     private static readonly int[] LifeSteps = [20, 10];
 
     private readonly Func<IReadOnlyList<DriveHealthInfo>?> _readSmart;
@@ -68,6 +72,11 @@ public sealed class DriveHealth : IDisposable
     /// <summary>The drives at the last reading; empty before the first.</summary>
     public IReadOnlyList<DriveHealthInfo> Latest { get; private set; } = [];
 
+    private int _reading;
+
+    /// <summary>Whether a reading is under way.</summary>
+    public bool Reading => Volatile.Read(ref _reading) == 1;
+
     /// <summary>When the drives were last read.</summary>
     public DateTime? ReadAt { get; private set; }
 
@@ -79,11 +88,25 @@ public sealed class DriveHealth : IDisposable
 
     private DriveHealthData Data => _data ??= (_keep ? DataFiles.Read<DriveHealthData>(FileName) : null) ?? new DriveHealthData();
 
-    /// <summary>Starts the readings: a minute from now, then every six hours.</summary>
-    public void Start()
+    /// <summary>
+    /// The readings on their own, shortly from now and then every six hours, while something uses them (the Drives
+    /// view, the Custom card, the warnings); off, the drives are only read when asked.
+    /// </summary>
+    public void SetScheduled(bool on)
     {
-        lock (_lock) _timer ??= new System.Threading.Timer(_ => Refresh(), null, FirstRead, ReadEvery);
+        lock (_lock)
+        {
+            if (on) _timer ??= new System.Threading.Timer(_ => Refresh(), null, FirstRead, ReadEvery);
+            else
+            {
+                _timer?.Dispose();
+                _timer = null;
+            }
+        }
     }
+
+    /// <summary>Whether the readings run on their own.</summary>
+    public bool Scheduled { get { lock (_lock) return _timer is not null; } }
 
     /// <summary>Reads again if the last reading is older than this (the window asks when it shows the drives).</summary>
     public void RefreshIfOlder(TimeSpan age)
@@ -96,8 +119,19 @@ public sealed class DriveHealth : IDisposable
     public void Refresh()
     {
         // Each source on its own: one failing leaves the other.
-        IReadOnlyList<DriveHealthInfo> smart = Try("SMART", _readSmart), windows = Try("Windows", ReadWindows);
-        Update(Merge(smart, windows), DateTime.Now);
+        // One reading at a time: a second ask while one runs is the same answer.
+        if (Interlocked.Exchange(ref _reading, 1) == 1) return;
+        IReadOnlyList<DriveHealthInfo> merged;
+        try
+        {
+            IReadOnlyList<DriveHealthInfo> smart = Try("SMART", _readSmart), windows = Try("Windows", ReadWindows);
+            merged = Merge(smart, windows);
+        }
+        finally
+        {
+            Volatile.Write(ref _reading, 0);
+        }
+        Update(merged, DateTime.Now);
 
         static IReadOnlyList<DriveHealthInfo> Try(string source, Func<IReadOnlyList<DriveHealthInfo>?> read)
         {
@@ -284,7 +318,8 @@ public sealed class DriveHealth : IDisposable
                     _ => DriveState.Unknown
                 };
                 drives.Add(new DriveHealthInfo(id, (disk["FriendlyName"] as string)?.Trim() ?? "Drive", kind, state,
-                    null, null, null, new Dictionary<string, long>(), "windows"));
+                    null, null, null, new Dictionary<string, long>(), "windows",
+                    Disk: int.TryParse(disk["DeviceId"] as string, out int number) ? number : null));
             }
         }
         return drives;

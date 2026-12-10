@@ -581,10 +581,15 @@ function showDrives(message) {
     : number.format(gb) + ' GB');
   list.replaceChildren();
   const drives = message.drives || [];
-  if (!message.read) status.textContent = t('drives.reading');
+  // Nothing is read on its own here: the button reads, and says so while it does.
+  $('drives-read').disabled = !!message.reading;
+  const when = message.read && new Date(message.read).toLocaleString(document.documentElement.lang,
+    message.today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (message.reading) status.textContent = t('drives.reading');
+  else if (!message.read) status.textContent = t('drives.notRead');
   else if (!drives.length) status.textContent = t('drives.none');
   else if (drives.every(d => d.source === 'windows')) status.textContent = t('drives.windowsOnly');
-  else status.textContent = t('drives.read', { time: new Date(message.read).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' }) });
+  else status.textContent = t('drives.read', { time: when });
   status.dataset.state = drives.some(d => d.state === 'caution' || d.state === 'bad') ? 'warn' : '';
 
   for (const d of drives) {
@@ -608,6 +613,7 @@ function showDrives(message) {
     if (d.life != null) facts.push(t(d.lifeEstimated ? 'drives.lifeEstimated' : 'drives.life', { life: number.format(d.life) }));
     if (d.writtenGb != null) facts.push(t('drives.written', { amount: amount(d.writtenGb) }));
     if (d.hours != null) facts.push(t('drives.hours', { hours: number.format(d.hours) }));
+    if (d.asleep) facts.push(t('drives.asleep'));
     if (facts.length) {
       const line = document.createElement('span');
       line.className = 'drive-facts';
@@ -707,7 +713,7 @@ function showHistory(message) {
   if (message.days === 0) {
     status.textContent = t('history.empty');
   } else if (parts.length === 0) {
-    status.textContent = t('history.learning', { days: message.days });
+    status.textContent = message.days === 1 ? t('history.learningOne') : t('history.learning', { days: message.days });
   } else {
     const hottest = parts.reduce((a, b) => (b.now.degrees > a.now.degrees ? b : a));
     if (hottest.now.degrees >= 8) {
@@ -867,6 +873,7 @@ function setSummary(patch) {
 function buildSummary() {
   bindSwitch($('summary'), on => setSummary({ on }));
   $('summary-replay').addEventListener('click', () => send({ type: 'replaySummary' }));
+  $('drives-read').addEventListener('click', () => send({ type: 'readDrives' }));
   markSummarySeconds = radioGroup($('summary-seconds'),
     model.summarySeconds.map(s => ({ value: s, label: t('views.secondsValue', { n: s }) })),
     value => setSummary({ seconds: value }), (button, option) => { button.textContent = option.label; });
@@ -975,11 +982,26 @@ function sync() {
 function showBrightness(value) {
   $('brightness-value').textContent = `${value}%`;
   $('brightness').style.setProperty('--fill', `${value}%`);
+  dimPreview();
+}
+
+let nightNow = false; // the last frame said the night dimming is on
+
+/**
+ * The preview as bright as the screen: the slider while it moves, or the night brightness when that is lower and
+ * on now. Never fully dark, so the picture stays readable at 0%: the panel's backlight is not linear either.
+ */
+function dimPreview() {
+  if (!settings) return;
+  const day = +$('brightness').value;
+  const value = nightNow && settings.nightBrightness < day ? settings.nightBrightness : day;
+  document.querySelector('.preview').style.setProperty('--dim', (0.15 + 0.85 * value / 100).toFixed(3));
 }
 
 function showNightBrightness(value) {
   $('night-brightness-value').textContent = `${value}%`;
   $('night-brightness').style.setProperty('--fill', `${value}%`);
+  dimPreview();
 }
 
 function syncSystem(system) {
@@ -1171,6 +1193,8 @@ function showControls(frame) {
 
   // At night the backlight may be lower than the slider says: tell, so the slider does not look broken.
   const dimmed = frame.night && settings.nightBrightness < settings.brightness;
+  nightNow = !!frame.night;
+  dimPreview();
   $('brightness-note').hidden = !dimmed;
   if (dimmed) $('brightness-note').textContent = t('controls.nightDimmed', { value: settings.nightBrightness, time: settings.nightEnd });
 }

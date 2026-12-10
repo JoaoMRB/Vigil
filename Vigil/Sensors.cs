@@ -267,11 +267,12 @@ public sealed class SystemSensors : IDisposable
                 foreach (IHardware hardware in (_computer ?? own)!.Hardware)
                 {
                     if (hardware is not LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage: { } storage }) continue;
-                    storage.Update();
+                    // A hard disk that is resting is not woken up: its last values stand, marked as such.
+                    bool spinning = !storage.IsNVMe && (!storage.IsSSD || DriveHealth.Spins(Values(storage.Smart)));
+                    bool asleep = spinning && DriveSpace.IsAsleep(storage.DriveNumber) == true;
+                    if (!asleep) storage.Update();
                     DiskInfoToolkit.SmartInfo? smart = storage.Smart;
-                    var attributes = (smart?.SmartAttributes ?? [])
-                        .Select(a => new SmartValue(a.Attribute.ID, a.Attribute.CurrentValue, a.Attribute.Threshold, a.Attribute.RawValueULong))
-                        .ToList();
+                    List<SmartValue> attributes = Values(smart);
                     bool nvme = storage.IsNVMe;
                     bool hdd = !nvme && (!storage.IsSSD || DriveHealth.Spins(attributes));
                     long? mediaErrors = nvme
@@ -295,7 +296,8 @@ public sealed class SystemSensors : IDisposable
                         : DriveHealth.PowerOnHours(attributes);
                     string id = storage.SerialNumber?.Trim() is { Length: > 0 } serial ? serial : $"device-{storage.DriveNumber}";
                     drives.Add(new DriveHealthInfo(id, storage.Model?.Trim() ?? hardware.Name, nvme ? "nvme" : hdd ? "hdd" : "ssd",
-                        state, life, written, hours, findings, "smart", LifeEstimated: hdd));
+                        state, life, written, hours, findings, "smart", LifeEstimated: hdd, Disk: storage.DriveNumber,
+                        Temp: smart?.Temperature is { } t && t is > 0 and < 120 ? t : null, Asleep: asleep));
                 }
                 return drives;
             }
@@ -305,6 +307,11 @@ public sealed class SystemSensors : IDisposable
             }
         }
     }
+
+    private static List<SmartValue> Values(DiskInfoToolkit.SmartInfo? smart) =>
+        (smart?.SmartAttributes ?? [])
+            .Select(a => new SmartValue(a.Attribute.ID, a.Attribute.CurrentValue, a.Attribute.Threshold, a.Attribute.RawValueULong))
+            .ToList();
 
     /// <summary>Every hardware item and sensor the library sees, one per line.</summary>
     public IEnumerable<string> Describe()
@@ -355,6 +362,8 @@ public sealed class SystemSensors : IDisposable
             foreach (IHardware hardware in _computer.Hardware)
             {
                 if (!Wanted(hardware.HardwareType, needs, drives)) continue;
+                // Of the drives, only the one the temperature is shown for, and never while it rests.
+                if (hardware.HardwareType == HardwareType.Storage && !SystemDiskAwake(hardware)) continue;
                 // An NVIDIA card NVML answers for is read there instead (NvidiaGpu says why).
                 if (hardware.HardwareType == HardwareType.GpuNvidia && _nvidia is not null) continue;
                 hardware.Update();
@@ -397,6 +406,18 @@ public sealed class SystemSensors : IDisposable
             Monitor.Exit(_lock);
         }
     }
+
+    /// <summary>The disk Windows is on (the C: drive's): its temperature is the one the designs show.</summary>
+    private static readonly Lazy<int?> SystemDisk = new(() =>
+        Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } root ? DriveSpace.DiskOf(root[0]) : null);
+
+    private static bool IsSystemDisk(IHardware hardware) =>
+        hardware is LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage: { } storage } && storage.DriveNumber == SystemDisk.Value;
+
+    /// <summary>The system disk, and not resting: a hard disk asleep is not woken up for a temperature.</summary>
+    private static bool SystemDiskAwake(IHardware hardware) =>
+        IsSystemDisk(hardware) && hardware is LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage: { } storage }
+        && (storage.IsNVMe || DriveSpace.IsAsleep(storage.DriveNumber) != true);
 
     /// <summary>Whether this kind of hardware is read on this poll. The drives only on their turn.</summary>
     private static bool Wanted(HardwareType type, SensorNeeds needs, bool drivesTurn) => type switch
@@ -464,7 +485,8 @@ public sealed class SystemSensors : IDisposable
         IHardware? memory = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory && h.Name == "Total Memory")
             ?? computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
         // The library only lists physical disks when it runs with administrator rights: their temperature comes from there.
-        IHardware? disk = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Storage && h.Sensors.Any(x => x.SensorType == SensorType.Temperature && x.Value is not null));
+        IHardware? disk = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Storage && IsSystemDisk(h)
+            && h.Sensors.Any(x => x.SensorType == SensorType.Temperature && x.Value is not null));
         (string diskName, float? diskUsed, float? diskFree, float? diskTotal) = SystemDrive();
         List<IHardware> network = computer.Hardware.Where(h => h.HardwareType == HardwareType.Network).ToList();
 

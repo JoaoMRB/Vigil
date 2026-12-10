@@ -257,6 +257,18 @@
       "RAM_MAX": "MAX. RAM",
       "VRAM_MAX": "MAX. VRAM",
       "ALERT_TIME": "IM ALARM"
+    },
+    "DRIVES": {
+      "TITLE": "LAUFWERKE",
+      "DISK": "Laufwerk {n}",
+      "FREE": "frei",
+      "LIFE": "LEBEN",
+      "HEALTH": "ZUSTAND",
+      "RESTING": "RUHT",
+      "GOOD": "GUT",
+      "CAUTION": "VORSICHT",
+      "BAD": "SCHLECHT",
+      "UNKNOWN": "–"
     }
   }
 }

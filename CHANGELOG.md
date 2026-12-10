@@ -11,11 +11,24 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   why: sectors reallocated, pending or lost, read errors it could not fix, an attribute past the maker's limit, an
   NVMe drive's media errors. Transfer (CRC) errors are noted apart, as they are usually the cable.
   A notification comes when a drive goes to caution or bad, and when an SSD has under 20% and then under 10% of its
-  life left, each once. The drives are read a minute after start, then every six hours, so hard disks are not kept
-  awake. The SMART data needs administrator mode; without it, Windows' own state of each drive is shown.
+  life left, each once. The drives are read on their own only while something uses them (the Drives view, the
+  Custom card, the warnings): shortly after start, then every six hours. Otherwise only with the card's *Read now*
+  button; opening the tab reads nothing. A hard disk that is resting
+  is never woken up to be read: Vigil asks Windows whether it spins first, and keeps its last reading if not. The
+  SMART data needs administrator mode; without it, Windows' own state of each drive is shown.
 - A *Drive health* card for the Custom design: the drive doing worst, with an SSD's life left.
+- A *Drives* view for the screen: every drive with how full its volumes are, its life or health, its temperature and
+  its state, in the alert colour when it is not good. It lays itself out for how many drives there are: one in big
+  figures, two in rows, three or four in a grid, more in a list, and pages that take turns past seven (eight
+  upright). Drives that are not good always come first. The space is read every minute and the health every five
+  minutes, without waking a resting hard disk.
 
 ### Changed
+- The window's preview is as bright as the screen: it dims with the brightness slider while it moves, and with the
+  night brightness while that is on.
+- Vigil reads only what something uses. The designs that show the disk's temperature read only the system disk,
+  not every drive, and never while it rests. The temperature history learns only while its warning is on, and no
+  longer keeps the GPU's sensors running for itself when nothing else needs them.
 - "Hotter than normal" no longer mistakes a warm room for dust. It now compares how many degrees a part rises over
   its own idle that day for each watt it draws over idle power: its thermal resistance. A summer afternoon lifts idle
   and load alike, and a heavier game draws more watts, and both cancel out. The warning gives the degrees per watt
@@ -24,6 +37,7 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   kept in a new shape.
 
 ### Fixed
+- The history said "1 days" on its first day.
 - On a monitor without a taskbar, an app maximized there covers the whole monitor, and Vigil took it for a game: the
   screen switched to the game view and back each time such a window came to the front, and a long stretch of work
   could even end with a "game" summary. A maximized window with its title bar no longer counts; borderless games,

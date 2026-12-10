@@ -257,6 +257,18 @@
       "RAM_MAX": "RAM MAX",
       "VRAM_MAX": "VRAM MAX",
       "ALERT_TIME": "EN ALERTE"
+    },
+    "DRIVES": {
+      "TITLE": "DISQUES",
+      "DISK": "Disque {n}",
+      "FREE": "libres",
+      "LIFE": "VIE",
+      "HEALTH": "SANTÉ",
+      "RESTING": "EN VEILLE",
+      "GOOD": "BON",
+      "CAUTION": "ATTENTION",
+      "BAD": "MAUVAIS",
+      "UNKNOWN": "–"
     }
   }
 }

@@ -30,6 +30,7 @@ Vigil/
   GameSummary.cs    the summary after a game: its settings, the recorder, the numbers
   TemperatureHistory.cs  daily temperatures by power over idle (and by load), and the "hotter than normal" check
   DriveHealth.cs         the drives' health (SMART or Windows' state) every six hours, and its warnings
+  DriveSpace.cs          the volumes on each drive and whether a hard disk rests, asked of Windows without waking it
   CaptureWatch.cs   whether the microphone or the camera is in use (Windows' own record of it)
   Simulator.cs      --simulate and --simulate-test
   Log.cs            the log in %LocalAppData%\Vigil\logs
@@ -64,7 +65,7 @@ the temp folder to one only administrators can write to, and checks that writing
 link are refused, and that the same write without `AsUser` would have gone through. It also registers a task named
 `Vigil-selftest` the way the start-up task is registered, without a file, and removes it. It leaves nothing behind.
 
-**`--png`** takes `--view` (clock, system, weather, world, music or summary), `--design`, `--theme`, `--orientation`
+**`--png`** takes `--view` (clock, system, weather, world, music, drives or summary; drives with `--sample` takes `--drive-count N`), `--design`, `--theme`, `--orientation`
 (landscape, landscape-flipped, portrait-right or portrait-left), `--tiles` for the Custom design's cards
 (`cpu-temp,gpu-fan,...`), `--items` for the readings of the summary after a game (`cpu-temp-max,power-max,...`,
 always with made-up numbers), `--capture mic,muted,cam` with `--corner top-left` for the microphone and camera

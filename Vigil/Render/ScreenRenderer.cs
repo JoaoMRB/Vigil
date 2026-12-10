@@ -11,6 +11,8 @@ public enum ScreenView
     Weather,
     World,
     Music,
+    /// <summary>Every drive: its health and how full it is.</summary>
+    Drives,
     /// <summary>The summary of the game that just ended, for a few seconds.</summary>
     GameSummary
 }
@@ -40,7 +42,7 @@ public static class Orientations
 /// <summary>Everything the views show besides the time.</summary>
 public sealed record ScreenData(
     SystemSnapshot System, WeatherNow? Weather, IReadOnlyList<WorldClockRow> WorldClocks, NowPlaying? Music = null, GameSummary? Game = null,
-    CaptureState? Capture = null)
+    CaptureState? Capture = null, IReadOnlyList<DriveCard>? Drives = null)
 {
     public static readonly ScreenData Empty = new(SystemSnapshot.Empty, null, []);
 }
@@ -116,6 +118,9 @@ public sealed partial class ScreenRenderer : IDisposable
             case ScreenView.World when data.WorldClocks.Count > 0:
                 if (Portrait) DrawWorldPortrait(data.WorldClocks, options);
                 else DrawWorld(data.WorldClocks, options);
+                break;
+            case ScreenView.Drives when data.Drives is { Count: > 0 }:
+                DrawDrives(now, data.Drives, options);
                 break;
             case ScreenView.GameSummary when data.Game is not null:
                 DrawGameSummary(data.Game, options);
