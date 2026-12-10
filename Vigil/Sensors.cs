@@ -60,6 +60,9 @@ public sealed record SystemSnapshot
 
     public SystemHistory History { get; init; } = SystemHistory.Empty;
 
+    /// <summary>The drives' health at its last reading (every six hours); empty before the first.</summary>
+    public IReadOnlyList<DriveHealthInfo> Drives { get; init; } = [];
+
     /// <summary>The readings past their limit (<see cref="AlertLimits"/>).</summary>
     public AlertFlags Alerts { get; init; }
 
@@ -89,6 +92,7 @@ public sealed record SystemSnapshot
             CpuName = "Sample CPU", CpuTemp = 58, CpuLoad = 36, CpuCoreMaxLoad = 71, CpuCoreMaxTemp = 64, CpuClockMhz = 4200, CpuPowerW = 65,
             GpuName = "Sample GPU", GpuTemp = 52, GpuLoad = 24, GpuClockMhz = 1800, GpuPowerW = 120,
             CpuFanRpm = 1150, GpuFanRpm = 1400,
+            Drives = [new DriveHealthInfo("sample", "Sample SSD", "nvme", DriveState.Good, 91, 12000, 3000, new Dictionary<string, long>(), "smart")],
             RamUsedGb = 17.3f, RamTotalGb = 32, VramUsedGb = 3.2f, VramTotalGb = 8,
             DiskName = "Sample SSD", DiskUsedPct = 62, DiskFreeGb = 181, DiskTotalGb = 476, DiskTemp = 38,
             NetDownBps = 4_200_000, NetUpBps = 310_000, VolumePct = 40,
@@ -184,6 +188,9 @@ public sealed class SystemSensors : IDisposable
     /// <summary>When a reading counts as too high. Each reading is judged here, once, for the screen and the window alike.</summary>
     public AlertLimits Limits { get; set; } = new();
 
+    /// <summary>The drives' health, set after each reading of it, and put into every snapshot for the screen's card.</summary>
+    public IReadOnlyList<DriveHealthInfo> Drives { get; set; } = [];
+
     /// <summary>The user asked for administrator mode: tells "switched off" apart from "Windows said no".</summary>
     public bool AdminWanted { get; set; }
 
@@ -243,6 +250,69 @@ public sealed class SystemSensors : IDisposable
         return Latest;
     }
 
+    /// <summary>
+    /// The drives' SMART data, through the library's drive reader (the same judgement as CrystalDiskInfo). Only in
+    /// administrator mode: without it Windows hides the drives and this is empty. With the sensors stopped, the
+    /// drives alone are opened for it, and closed again.
+    /// </summary>
+    public IReadOnlyList<DriveHealthInfo> ReadDrives()
+    {
+        lock (_lock)
+        {
+            Computer? own = _computer is null ? new Computer { IsStorageEnabled = true } : null;
+            own?.Open();
+            try
+            {
+                var drives = new List<DriveHealthInfo>();
+                foreach (IHardware hardware in (_computer ?? own)!.Hardware)
+                {
+                    if (hardware is not LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage: { } storage }) continue;
+                    // A hard disk that is resting is not woken up: its last values stand, marked as such.
+                    bool spinning = !storage.IsNVMe && (!storage.IsSSD || DriveHealth.Spins(Values(storage.Smart)));
+                    bool asleep = spinning && DriveSpace.IsAsleep(storage.DriveNumber) == true;
+                    if (!asleep) storage.Update();
+                    DiskInfoToolkit.SmartInfo? smart = storage.Smart;
+                    List<SmartValue> attributes = Values(smart);
+                    bool nvme = storage.IsNVMe;
+                    bool hdd = !nvme && (!storage.IsSSD || DriveHealth.Spins(attributes));
+                    long? mediaErrors = nvme
+                        ? smart?.SmartAttributes?.FirstOrDefault(a => a.Info.Type == DiskInfoToolkit.Interop.Enums.SmartAttributeType.MediaAndDataIntegrityErrors)
+                            is { } m ? (long)Math.Min(m.Attribute.RawValueULong, long.MaxValue) : 0
+                        : null;
+                    DriveState reported = smart?.DiskStatus switch
+                    {
+                        DiskInfoToolkit.Enums.Interop.DiskStatus.Good => DriveState.Good,
+                        DiskInfoToolkit.Enums.Interop.DiskStatus.Caution => DriveState.Caution,
+                        DiskInfoToolkit.Enums.Interop.DiskStatus.Bad => DriveState.Bad,
+                        _ => DriveState.Unknown
+                    };
+                    // ATA attributes are judged here; an NVMe drive's are a different list, its state and errors say it.
+                    (DriveState state, Dictionary<string, long> findings, int? hddLife) =
+                        DriveHealth.Evaluate(reported, hdd, nvme ? [] : attributes, mediaErrors);
+                    int? life = hdd ? hddLife : smart?.Life is { } l && l is >= 0 and <= 100 ? l : null;
+                    double? written = smart?.HostWrites is { } w && w > 0 ? w : hdd ? DriveHealth.HddWrittenGb(attributes) : null;
+                    long? hours = smart is { MeasuredPowerOnHours: > 0 } ? (long)smart.MeasuredPowerOnHours
+                        : smart is { DetectedPowerOnHours: > 0 } ? (long)smart.DetectedPowerOnHours
+                        : DriveHealth.PowerOnHours(attributes);
+                    string id = storage.SerialNumber?.Trim() is { Length: > 0 } serial ? serial : $"device-{storage.DriveNumber}";
+                    drives.Add(new DriveHealthInfo(id, storage.Model?.Trim() ?? hardware.Name, nvme ? "nvme" : hdd ? "hdd" : "ssd",
+                        state, life, written, hours, findings, "smart", LifeEstimated: hdd, Disk: storage.DriveNumber,
+                        Temp: smart?.Temperature is { } t && t is > 0 and < 120 ? t : null, Asleep: asleep));
+                }
+                return drives;
+            }
+            finally
+            {
+                own?.Close();
+            }
+        }
+    }
+
+    private static List<SmartValue> Values(DiskInfoToolkit.SmartInfo? smart) =>
+        (smart?.SmartAttributes ?? [])
+            .Select(a => new SmartValue(a.Attribute.ID, a.Attribute.CurrentValue, a.Attribute.Threshold, a.Attribute.RawValueULong))
+            .ToList();
+
     /// <summary>Every hardware item and sensor the library sees, one per line.</summary>
     public IEnumerable<string> Describe()
     {
@@ -292,6 +362,8 @@ public sealed class SystemSensors : IDisposable
             foreach (IHardware hardware in _computer.Hardware)
             {
                 if (!Wanted(hardware.HardwareType, needs, drives)) continue;
+                // Of the drives, only the one the temperature is shown for, and never while it rests.
+                if (hardware.HardwareType == HardwareType.Storage && !SystemDiskAwake(hardware)) continue;
                 // An NVIDIA card NVML answers for is read there instead (NvidiaGpu says why).
                 if (hardware.HardwareType == HardwareType.GpuNvidia && _nvidia is not null) continue;
                 hardware.Update();
@@ -300,7 +372,7 @@ public sealed class SystemSensors : IDisposable
             }
 
             (float? volume, bool muted) = needs.HasFlag(SensorNeeds.Volume) ? ReadVolume() : (null, false);
-            SystemSnapshot reading = Read(_computer) with { VolumePct = volume, Muted = muted };
+            SystemSnapshot reading = Read(_computer) with { VolumePct = volume, Muted = muted, Drives = Drives };
             if (_nvidia is not null && needs.HasFlag(SensorNeeds.Gpu))
             {
                 reading = _nvidia.Read(reading);
@@ -334,6 +406,18 @@ public sealed class SystemSensors : IDisposable
             Monitor.Exit(_lock);
         }
     }
+
+    /// <summary>The disk Windows is on (the C: drive's): its temperature is the one the designs show.</summary>
+    private static readonly Lazy<int?> SystemDisk = new(() =>
+        Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } root ? DriveSpace.DiskOf(root[0]) : null);
+
+    private static bool IsSystemDisk(IHardware hardware) =>
+        hardware is LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage: { } storage } && storage.DriveNumber == SystemDisk.Value;
+
+    /// <summary>The system disk, and not resting: a hard disk asleep is not woken up for a temperature.</summary>
+    private static bool SystemDiskAwake(IHardware hardware) =>
+        IsSystemDisk(hardware) && hardware is LibreHardwareMonitor.Hardware.Storage.StorageDevice { Storage: { } storage }
+        && (storage.IsNVMe || DriveSpace.IsAsleep(storage.DriveNumber) != true);
 
     /// <summary>Whether this kind of hardware is read on this poll. The drives only on their turn.</summary>
     private static bool Wanted(HardwareType type, SensorNeeds needs, bool drivesTurn) => type switch
@@ -401,7 +485,8 @@ public sealed class SystemSensors : IDisposable
         IHardware? memory = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory && h.Name == "Total Memory")
             ?? computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
         // The library only lists physical disks when it runs with administrator rights: their temperature comes from there.
-        IHardware? disk = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Storage && h.Sensors.Any(x => x.SensorType == SensorType.Temperature && x.Value is not null));
+        IHardware? disk = computer.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Storage && IsSystemDisk(h)
+            && h.Sensors.Any(x => x.SensorType == SensorType.Temperature && x.Value is not null));
         (string diskName, float? diskUsed, float? diskFree, float? diskTotal) = SystemDrive();
         List<IHardware> network = computer.Hardware.Where(h => h.HardwareType == HardwareType.Network).ToList();
 

@@ -47,6 +47,21 @@ public sealed class TrayApp : ApplicationContext
                 ("degrees", Math.Round(hotter.Degrees).ToString(CultureInfo.CurrentCulture))), ToolTipIcon.Warning);
         });
 
+        _display.Drives.Worse += warning => _ui.BeginInvoke(() =>
+        {
+            if (!_settings.DriveWarning) return;
+            (string, string) drive = ("drive", warning.Drive.Name);
+            string text = warning.Reason switch
+            {
+                "bad" => UiText.Get("tray.driveBad", drive),
+                "caution" => UiText.Get("tray.driveCaution", drive),
+                "drop" => UiText.Get("tray.driveDrop", drive, ("from", warning.From ?? 0), ("to", warning.Drive.Life ?? 0),
+                    ("date", warning.Since is { } since ? since.ToString("M", CultureInfo.CurrentCulture) : "")),
+                _ => UiText.Get("tray.driveLife", drive, ("life", (warning.Drive.Life ?? 0).ToString(CultureInfo.CurrentCulture)))
+            };
+            _tray.ShowBalloonTip(15000, "Vigil", text, ToolTipIcon.Warning);
+        });
+
         _autostartItem = new ToolStripMenuItem(UiText.Get("tray.autostart")) { CheckOnClick = true };
         _autostartItem.Click += (_, _) => Autostart.Set(_autostartItem.Checked, _settings);
 
@@ -208,7 +223,7 @@ public sealed class TrayApp : ApplicationContext
             _window.FormClosed += (_, _) =>
             {
                 _window = null;
-                GC.Collect(); // the window's bitmaps and renderer are garbage now: give the memory back promptly
+                MemoryTrim.Soon(); // the window's browser, bitmaps and renderer are garbage now: give the memory back
             };
             _window.Show();
         }

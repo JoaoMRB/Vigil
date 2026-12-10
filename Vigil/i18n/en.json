@@ -257,6 +257,18 @@
       "RAM_MAX": "PEAK RAM",
       "VRAM_MAX": "PEAK VRAM",
       "ALERT_TIME": "IN ALERT"
+    },
+    "DRIVES": {
+      "TITLE": "DRIVES",
+      "DISK": "Disk {n}",
+      "FREE": "free",
+      "LIFE": "LIFE",
+      "HEALTH": "HEALTH",
+      "RESTING": "RESTING",
+      "GOOD": "OK",
+      "CAUTION": "CAUTION",
+      "BAD": "BAD",
+      "UNKNOWN": "–"
     }
   }
 }

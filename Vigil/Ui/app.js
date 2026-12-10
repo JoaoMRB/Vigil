@@ -94,6 +94,9 @@ function receive(message) {
     case 'history':
       showHistory(message);
       break;
+    case 'drives':
+      showDrives(message);
+      break;
     case 'summaryThumb':
       $('summary-thumb').src = message.image;
       // The last real game, or the sample until there is one.
@@ -464,7 +467,10 @@ function showTab(id) {
   }
   for (const card of document.querySelectorAll('.panel > .card[data-tab]')) card.classList.toggle('off-tab', card.dataset.tab !== id);
   document.querySelector('.panel').scrollTop = 0;
-  if (id === 'health') send({ type: 'history' });
+  if (id === 'health') {
+    send({ type: 'history' });
+    send({ type: 'drives' });
+  }
 }
 
 /** Tabs with one tab stop and arrow keys between them (WAI-ARIA tabs pattern). */
@@ -566,8 +572,90 @@ const HISTORY_SERIES = [
 let history = null;
 let clearArmed = 0;
 
+/** The Drives card: one row per drive, its state as a word, its life as a bar, and why when it is not good. */
+function showDrives(message) {
+  const list = $('drives-list'), status = $('drives-status');
+  const number = new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 0 });
+  const amount = gb => (gb >= 1000
+    ? new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 1 }).format(gb / 1000) + ' TB'
+    : number.format(gb) + ' GB');
+  list.replaceChildren();
+  const drives = message.drives || [];
+  // Nothing is read on its own here: the button reads, and says so while it does.
+  $('drives-read').disabled = !!message.reading;
+  const when = message.read && new Date(message.read).toLocaleString(document.documentElement.lang,
+    message.today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (message.reading) status.textContent = t('drives.reading');
+  else if (!message.read) status.textContent = t('drives.notRead');
+  else if (!drives.length) status.textContent = t('drives.none');
+  else if (drives.every(d => d.source === 'windows')) status.textContent = t('drives.windowsOnly');
+  else status.textContent = t('drives.read', { time: when });
+  status.dataset.state = drives.some(d => d.state === 'caution' || d.state === 'bad') ? 'warn' : '';
+
+  for (const d of drives) {
+    const item = document.createElement('li');
+    item.className = 'drive';
+    item.dataset.state = d.state;
+    const name = document.createElement('span');
+    name.className = 'drive-name';
+    name.textContent = d.name;
+    if (['nvme', 'ssd', 'hdd'].includes(d.kind)) {
+      const kind = document.createElement('small');
+      kind.textContent = t({ nvme: 'drives.kind.nvme', ssd: 'drives.kind.ssd', hdd: 'drives.kind.hdd' }[d.kind]);
+      name.append(kind);
+    }
+    const state = document.createElement('span');
+    state.className = 'drive-state';
+    state.textContent = t({ good: 'drives.state.good', caution: 'drives.state.caution', bad: 'drives.state.bad' }[d.state] ?? 'drives.state.unknown');
+    item.append(name, state);
+
+    const facts = [];
+    if (d.life != null) facts.push(t(d.lifeEstimated ? 'drives.lifeEstimated' : 'drives.life', { life: number.format(d.life) }));
+    if (d.writtenGb != null) facts.push(t('drives.written', { amount: amount(d.writtenGb) }));
+    if (d.hours != null) facts.push(t('drives.hours', { hours: number.format(d.hours) }));
+    if (d.asleep) facts.push(t('drives.asleep'));
+    if (facts.length) {
+      const line = document.createElement('span');
+      line.className = 'drive-facts';
+      line.textContent = facts.join(' · ');
+      item.append(line);
+    }
+    // What made it caution or bad: the counts that tell a failing drive. The cable's errors come after, as a note.
+    const found = d.findings || {};
+    const why = [
+      ['belowThreshold', 'drives.belowThreshold'], ['reallocated', 'drives.reallocated'], ['pending', 'drives.pending'],
+      ['uncorrectable', 'drives.uncorrectable'], ['reportedUncorrectable', 'drives.reportedUncorrectable'],
+      ['spinRetry', 'drives.spinRetry'], ['mediaErrors', 'drives.mediaErrors']
+    ].filter(([id]) => found[id] > 0).map(([id, key]) => t(key, { count: number.format(found[id]) }));
+    if (why.length) {
+      const line = document.createElement('span');
+      line.className = 'drive-why';
+      line.textContent = why.join(' · ');
+      item.append(line);
+    }
+    if (found.crc > 0) {
+      const line = document.createElement('span');
+      line.className = 'drive-facts';
+      // On a drive that is failing anyway, the errors may well be the drive's own: the cable is not blamed then.
+      line.textContent = t(d.state === 'good' ? 'drives.crc' : 'drives.crcFailing', { count: number.format(found.crc) });
+      item.append(line);
+    }
+    if (d.life != null) {
+      const bar = document.createElement('span');
+      bar.className = 'drive-life';
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('i');
+      fill.style.width = Math.max(0, Math.min(100, d.life)) + '%';
+      bar.append(fill);
+      item.append(bar);
+    }
+    list.append(item);
+  }
+}
+
 function buildHistory() {
   bindSwitch($('hotter'), on => set('hotterWarning', on));
+  bindSwitch($('drive-warn'), on => set('driveWarning', on));
   $('history-cleaned').addEventListener('click', () => {
     send({ type: 'historyCleaned' });
     $('history-cleaned').dataset.state = 'done';
@@ -625,20 +713,39 @@ function showHistory(message) {
   if (message.days === 0) {
     status.textContent = t('history.empty');
   } else if (parts.length === 0) {
-    status.textContent = t('history.learning', { days: message.days });
+    status.textContent = message.days === 1 ? t('history.learningOne') : t('history.learning', { days: message.days });
   } else {
     const hottest = parts.reduce((a, b) => (b.now.degrees > a.now.degrees ? b : a));
     if (hottest.now.degrees >= 8) {
-      status.textContent = t('history.hotter', { part: hottest.label, degrees: degrees(hottest.now.degrees) });
+      // Without a power reading the part is compared at the same load, and the text says so.
+      status.textContent = t(hottest.now.perWattNow == null ? 'history.hotterLoad' : 'history.hotter', { part: hottest.label, degrees: degrees(hottest.now.degrees), detail: perWattNote(hottest.now) });
       status.dataset.state = 'warn';
     } else {
-      status.textContent = t('history.normal', { compare: parts.map(p => `${p.label} ${signedDegrees(p.now.degrees)}`).join(', ') });
+      status.textContent = t('history.normal', { compare: parts.map(p => `${p.label} ${signedDegrees(p.now.degrees)}${fanNote(p.now)}`).join(', ') });
     }
   }
 
   $('history-chart').hidden = !known;
   $('history-table-wrap').hidden = !known;
   if (known) drawHistory();
+}
+
+/** A month's value: by power, the rise over idle ("+18 °C"); by load, the temperature itself. */
+function value(part, v) {
+  return history[part + 'Method']?.method === 'power' ? signedDegrees(v) : degrees(v);
+}
+
+/** " (0.30 → 0.45 °C/W)": how much it rises per watt, before and now. */
+function perWattNote(now) {
+  if (now.perWattBefore == null || now.perWattNow == null) return '';
+  const f = new Intl.NumberFormat(document.documentElement.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return t('history.perWatt', { before: f.format(now.perWattBefore), now: f.format(now.perWattNow) }) + fanNote(now);
+}
+
+/** " · fan +12%" when the fan turns clearly faster or slower than before at the same power. */
+function fanNote(now) {
+  if (now.fanPercent == null || Math.abs(now.fanPercent) < 5) return '';
+  return ' · ' + t('history.fan', { percent: new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 0, signDisplay: 'exceptZero' }).format(now.fanPercent) });
 }
 
 /** A line per part over the last twelve months, a dashed mark where the PC was cleaned, a tip on hover. */
@@ -694,9 +801,10 @@ function drawHistory() {
   svg.push('</svg>');
   $('history-plot').innerHTML = svg.join('');
 
-  const usual = band => (band < 0 ? '' : t('history.band', { from: band * 10, to: band * 10 + 10 }));
+  // How each part is followed: by power, the rise over its idle at its usual watts; without a power reading, by load.
+  const usual = method => (!method ? '' : t(method.method === 'power' ? 'history.bandPower' : 'history.band', { from: method.from, to: method.to }));
   $('history-legend').innerHTML = HISTORY_SERIES.map(s =>
-    `<span><i style="background:${s.color}"></i>${s.label} <small>${usual(history[s.id + 'Band'])}</small></span>`).join('') +
+    `<span><i style="background:${s.color}"></i>${s.label} <small>${usual(history[s.id + 'Method'])}</small></span>`).join('') +
     (cleanedMonths.size ? `<span><i class="dash"></i>${t('history.cleanedMark')}</span>` : '');
 
   const tip = $('history-tip'), cross = $('history-cross'), plot = $('history-plot');
@@ -707,7 +815,7 @@ function drawHistory() {
       cross.setAttribute('x2', x(i));
       cross.setAttribute('visibility', 'visible');
       const rows = HISTORY_SERIES.map(s =>
-        `<span><i style="background:${s.color}"></i>${s.label}<b>${m[s.id] == null ? '–' : degrees(m[s.id])}</b></span>`).join('');
+        `<span><i style="background:${s.color}"></i>${s.label}<b>${m[s.id] == null ? '–' : value(s.id, m[s.id])}</b></span>`).join('');
       tip.innerHTML = `<strong>${monthName(m.month, { month: 'long', year: 'numeric' })}</strong>${rows}` +
         (cleanedMonths.has(m.month) ? `<em>${t('history.cleanedMark')}</em>` : '');
       tip.hidden = false;
@@ -721,7 +829,7 @@ function drawHistory() {
   // The same numbers as a table, for whoever reads better that way (or with a screen reader).
   $('history-table').innerHTML = `<thead><tr><th>${t('history.month')}</th>${HISTORY_SERIES.map(s => `<th>${s.label}</th>`).join('')}</tr></thead><tbody>` +
     months.filter(m => m.cpu != null || m.gpu != null).map(m =>
-      `<tr><td>${monthName(m.month, { month: 'long', year: 'numeric' })}</td>${HISTORY_SERIES.map(s => `<td>${m[s.id] == null ? '–' : degrees(m[s.id])}</td>`).join('')}</tr>`).join('') +
+      `<tr><td>${monthName(m.month, { month: 'long', year: 'numeric' })}</td>${HISTORY_SERIES.map(s => `<td>${m[s.id] == null ? '–' : value(s.id, m[s.id])}</td>`).join('')}</tr>`).join('') +
     '</tbody>';
 }
 
@@ -765,6 +873,7 @@ function setSummary(patch) {
 function buildSummary() {
   bindSwitch($('summary'), on => setSummary({ on }));
   $('summary-replay').addEventListener('click', () => send({ type: 'replaySummary' }));
+  $('drives-read').addEventListener('click', () => send({ type: 'readDrives' }));
   markSummarySeconds = radioGroup($('summary-seconds'),
     model.summarySeconds.map(s => ({ value: s, label: t('views.secondsValue', { n: s }) })),
     value => setSummary({ seconds: value }), (button, option) => { button.textContent = option.label; });
@@ -832,6 +941,7 @@ function sync() {
   setSwitch($('updates'), settings.checkUpdates);
   setSwitch($('approx'), settings.approxCpuTemp);
   setSwitch($('hotter'), settings.hotterWarning);
+  setSwitch($('drive-warn'), settings.driveWarning);
   $('orientation').value = settings.orientation;
   document.body.classList.toggle('portrait', settings.orientation.startsWith('portrait'));
   for (const img of [$('preview'), $('summary-thumb'), ...document.querySelectorAll('.design-thumb')]) {
@@ -872,11 +982,26 @@ function sync() {
 function showBrightness(value) {
   $('brightness-value').textContent = `${value}%`;
   $('brightness').style.setProperty('--fill', `${value}%`);
+  dimPreview();
+}
+
+let nightNow = false; // the last frame said the night dimming is on
+
+/**
+ * The preview as bright as the screen: the slider while it moves, or the night brightness when that is lower and
+ * on now. Never fully dark, so the picture stays readable at 0%: the panel's backlight is not linear either.
+ */
+function dimPreview() {
+  if (!settings) return;
+  const day = +$('brightness').value;
+  const value = nightNow && settings.nightBrightness < day ? settings.nightBrightness : day;
+  document.querySelector('.preview').style.setProperty('--dim', (0.15 + 0.85 * value / 100).toFixed(3));
 }
 
 function showNightBrightness(value) {
   $('night-brightness-value').textContent = `${value}%`;
   $('night-brightness').style.setProperty('--fill', `${value}%`);
+  dimPreview();
 }
 
 function syncSystem(system) {
@@ -1068,6 +1193,8 @@ function showControls(frame) {
 
   // At night the backlight may be lower than the slider says: tell, so the slider does not look broken.
   const dimmed = frame.night && settings.nightBrightness < settings.brightness;
+  nightNow = !!frame.night;
+  dimPreview();
   $('brightness-note').hidden = !dimmed;
   if (dimmed) $('brightness-note').textContent = t('controls.nightDimmed', { value: settings.nightBrightness, time: settings.nightEnd });
 }

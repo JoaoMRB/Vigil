@@ -4,6 +4,54 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Added
+- Drive health, in the *Health* tab: every drive with its state (good, caution, bad), judged from its own SMART
+  data with the same rules as LibreHardwareHub, an SSD's life left (a hard disk's health, estimated from its
+  counters), how much was written to it, and the hours it has run. When a drive is not good, the findings that tell
+  why: sectors reallocated, pending or lost, read errors it could not fix, an attribute past the maker's limit, an
+  NVMe drive's media errors. Transfer (CRC) errors are noted apart, as they are usually the cable.
+  A notification comes when a drive goes to caution or bad, and when an SSD has under 20% and then under 10% of its
+  life left, each once. After that, a hard disk already in caution is told about again only when its estimated
+  health drops 5 points more, with from what, to what and since when. A reading of Windows' own state (without
+  administrator mode) never undoes what was told, so the same warning does not come back after one.
+  The drives are read on their own only while something uses them (the Drives view, the
+  Custom card, the warnings): every six hours. The last reading is kept, so after a restart it shows at once and the
+  drives are read again only once it is six hours old. Otherwise only with the card's *Read now*
+  button; opening the tab reads nothing. A hard disk that is resting
+  is never woken up to be read: Vigil asks Windows whether it spins first, and keeps its last reading if not. The
+  SMART data needs administrator mode; without it, Windows' own state of each drive is shown.
+- A *Drive health* card for the Custom design: the drive doing worst, with an SSD's life left.
+- A *Drives* view for the screen: every drive with how full its volumes are, its life or health, its temperature and
+  its state, in the alert colour when it is not good. It lays itself out for how many drives there are: one in big
+  figures, two in rows, three or four in a grid, more in a list, and pages that take turns past seven (eight
+  upright). Drives that are not good always come first. The space is read every minute and the health every five
+  minutes, without waking a resting hard disk.
+
+### Changed
+- The window's preview is as bright as the screen: it dims with the brightness slider while it moves, and with the
+  night brightness while that is on.
+- Vigil reads only what something uses. The designs that show the disk's temperature read only the system disk,
+  not every drive, and never while it rests. The temperature history learns only while its warning is on, and no
+  longer keeps the GPU's sensors running for itself when nothing else needs them.
+- With *During a game: System* and no System view among the views, the sensors now start with the game instead of
+  running all along waiting for one. They are most of the memory Vigil takes: about 44 MB down to 19 MB while the
+  screen shows only the clock.
+- Closing the settings window gives its memory back to Windows a few seconds later, instead of keeping it reserved
+  for the next time it opens.
+- "Hotter than normal" no longer mistakes a warm room for dust. It now compares how many degrees a part rises over
+  its own idle that day for each watt it draws over idle power: its thermal resistance. A summer afternoon lifts idle
+  and load alike, and a heavier game draws more watts, and both cancel out. The warning gives the degrees per watt
+  before and now, and how much faster the fan turns at the same power. Where the power can't be read (the CPU
+  without administrator mode), it compares at the same load, as before. The history starts over once, since it is
+  kept in a new shape.
+
+### Fixed
+- The history said "1 days" on its first day.
+- On a monitor without a taskbar, an app maximized there covers the whole monitor, and Vigil took it for a game: the
+  screen switched to the game view and back each time such a window came to the front, and a long stretch of work
+  could even end with a "game" summary. A maximized window with its title bar no longer counts; borderless games,
+  exclusive full-screen games and full-screen videos still do.
+
 ## [0.5.1] - 2026-12-09
 
 ### Fixed

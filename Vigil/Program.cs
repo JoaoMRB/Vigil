@@ -44,16 +44,33 @@ internal static class Program
         if (simulateTest >= 0 && simulateTest + 1 < args.Length) return Simulator.Test(args[simulateTest + 1]);
         if (args.Contains("--simulate")) return Simulator.Run();
 
+        // Vigil.exe --game-check report.txt [--seconds 10] : write, once a second, whether a game counts as filling the
+        // screen now (what the game view and the summary follow), to try it with a game, a video or a maximized app.
+        int gameCheck = Array.IndexOf(args, "--game-check");
+        if (gameCheck >= 0 && gameCheck + 1 < args.Length)
+        {
+            int seconds = int.TryParse(Option(args, "--seconds"), out int s) ? Math.Clamp(s, 1, 600) : 10;
+            var lines = new List<string>();
+            for (int i = 0; i < seconds; i++)
+            {
+                lines.Add($"{DateTime.Now:HH:mm:ss} {(GameDetector.FullScreenAppRunning() ? "full screen" : "not full screen")}");
+                Thread.Sleep(1000);
+            }
+            File.WriteAllLines(args[gameCheck + 1], lines);
+            return 0;
+        }
+
         // Vigil.exe --readme-images docs/images [--window shot.png] [--photo desk.png] : draw the README's pictures.
         int readme = Array.IndexOf(args, "--readme-images");
         if (readme >= 0 && readme + 1 < args.Length) return ReadmeImages.Run(args[readme + 1], Option(args, "--window"), Option(args, "--photo"));
 
-        // Vigil.exe --memory-test report.txt [--seconds 120] : run what the tray app runs, without a window, against a
+        // Vigil.exe --memory-test report.txt [--seconds 120] [--views a,b] [--design id] : run what the tray app runs, without a window, against a
         // pretend display, and write how much memory it takes.
         int memoryTest = Array.IndexOf(args, "--memory-test");
         if (memoryTest >= 0 && memoryTest + 1 < args.Length)
         {
-            return MemoryTest.Run(args[memoryTest + 1], int.TryParse(Option(args, "--seconds"), out int s) ? s : 120);
+            return MemoryTest.Run(args[memoryTest + 1], int.TryParse(Option(args, "--seconds"), out int s) ? s : 120,
+                Option(args, "--views")?.Split(',', StringSplitOptions.RemoveEmptyEntries), Option(args, "--design"));
         }
 
         // Vigil.exe --elevation-test report.txt : with administrator rights, check that the user's files are written
@@ -64,6 +81,20 @@ internal static class Program
         // Vigil.exe --update-test report.txt : check for an update, download and verify it, but do not install it.
         int updateTest = Array.IndexOf(args, "--update-test");
         if (updateTest >= 0 && updateTest + 1 < args.Length) return UpdateTest(args[updateTest + 1]);
+
+        // Vigil.exe --drives out.txt : the drives' health as Vigil reads it (SMART in administrator mode, Windows' state
+        // otherwise), and exit.
+        int drivesCheck = Array.IndexOf(args, "--drives");
+        if (drivesCheck >= 0 && drivesCheck + 1 < args.Length)
+        {
+            using var system = new SystemSensors();
+            IReadOnlyList<DriveHealthInfo> smart = system.ReadDrives();
+            IReadOnlyList<DriveHealthInfo> windows = DriveHealth.ReadWindows();
+            File.WriteAllLines(args[drivesCheck + 1], [$"administrator: {Elevation.IsElevated}","SMART:", .. smart.Select(d => "  " + d), "Windows:", .. windows.Select(d => "  " + d),
+                "Volumes:", .. DriveSpace.ReadVolumes().Select(v => "  " + v),
+                "Resting:", .. Enumerable.Range(0, 8).Select(n => (n, DriveSpace.IsAsleep(n))).Where(p => p.Item2 is not null).Select(p => $"  PhysicalDrive{p.n}: {p.Item2}")]);
+            return 0;
+        }
 
         // Vigil.exe --sensors out.txt : list every sensor the app can read on this PC and exit.
         int sensors = Array.IndexOf(args, "--sensors");
@@ -253,6 +284,7 @@ internal static class Program
             "weather" => ScreenView.Weather,
             "world" => ScreenView.World,
             "music" => ScreenView.Music,
+            "drives" => ScreenView.Drives,
             "summary" => ScreenView.GameSummary,
             _ => ScreenView.Clock
         };
@@ -316,7 +348,20 @@ internal static class Program
         // --capture mic,muted,cam : the microphone (muted or not) and the camera in use, to draw the warning.
         string[] capture = Option(args, "--capture")?.Split(',') ?? [];
         CaptureState? inUse = capture.Length == 0 ? null : new CaptureState(capture.Contains("mic"), capture.Contains("muted"), capture.Contains("cam"));
-        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse));
+        // --drive-count N : that many made-up drives (with --sample); otherwise this PC's, read now.
+        IReadOnlyList<DriveCard>? drives = null;
+        if (view == ScreenView.Drives)
+        {
+            drives = args.Contains("--sample") ? DriveSamples.Make(int.TryParse(Option(args, "--drive-count"), out int n) ? Math.Clamp(n, 1, 30) : 4)
+                : DriveCard.Build(Merge(), DriveSpace.ReadVolumes(), ScreenText.ForCurrentCulture().DriveName);
+
+            IReadOnlyList<DriveHealthInfo> Merge()
+            {
+                using var drivesSensors = new SystemSensors();
+                return DriveHealth.Merge(drivesSensors.ReadDrives(), DriveHealth.ReadWindows());
+            }
+        }
+        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse, drives));
         using SKData data = renderer.Bitmap.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(path, data.ToArray());
         return 0;

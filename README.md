@@ -144,9 +144,17 @@ Your settings are kept.
 - **Microphone and camera:** while an app uses the microphone or the camera, a small *MIC* or *CAM* pill shows in
   a corner of the screen, so a call or a recording you forgot about can't go unnoticed. A muted microphone shows
   struck through.
-- **Hotter than normal:** Vigil learns how warm the CPU and the GPU usually run at each load. When one runs clearly
-  warmer than it used to for a week (dust in the fans, dried thermal paste), a notification says so. The *Health*
-  tab charts the last twelve months; mark the day you cleaned the PC, or delete the history.
+- **Hotter than normal:** Vigil learns how much the CPU and the GPU warm up over their own idle for each watt they
+  draw. A warmer room lifts idle and load alike, so summer doesn't count; dust in the fans or dried thermal paste
+  does. When a part warms up clearly more than it used to for a week, a notification says so, with how much faster
+  its fan now turns. The *Health* tab charts the last twelve months; mark the day you cleaned the PC, or delete the
+  history. Where a part's power can't be read (the CPU without administrator mode), it is compared at the same load.
+- **Drives view:** every drive on the screen, with how full it is, its life or health and its state, laid out for
+  how many you have (one, a few, or a list that pages). A resting hard disk is never woken up to be read.
+- **Drive health:** every drive's state from its SMART data (as CrystalDiskInfo judges it), an SSD's life left, how much
+  was written and the hours it has run, in the *Health* tab and on a Custom card. A notification comes when a drive
+  goes to caution or bad, or an SSD gets low on life. The SMART data needs administrator mode; without it, Windows'
+  own state of each drive is shown.
 - **Night:** between two times you set, the backlight goes down.
 - **Unplugged:** Vigil notices the moment the cable comes out, and draws again as soon as it goes back in.
 - **Start with Windows:** Vigil waits in the tray. You can switch this in Vigil, or under *Startup apps* in Task

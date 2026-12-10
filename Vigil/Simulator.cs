@@ -185,6 +185,11 @@ public static class Simulator
             Thread.Sleep(500);
             Check("game, briefly (Alt+Tab): still the usual view", () => Showing() == ScreenView.Clock, 0);
             Check("game: the system view after the hold", () => display.Gaming && Showing() == ScreenView.System, 3000);
+            // The System view is off (only the clock takes turns): the sensors go on for the game all the same.
+            int polls = 0;
+            display.Sensors.Polled += _ => Interlocked.Increment(ref polls);
+            Check("game, System view off: the sensors are read for it", () => Volatile.Read(ref polls) >= 2 &&
+                display.Frame(DateTime.Now) is { View: ScreenView.System, Data.System: { CpuLoad: not null } or { RamUsedGb: not null } }, 10000);
             link.GameFullScreen = false;
             Check("game over: the usual view after the hold", () => !display.Gaming && Showing() == ScreenView.Clock, 3000);
             link.GameFullScreen = true;
@@ -246,30 +251,163 @@ public static class Simulator
                 Check("camera: gaps in the recording start the count over", () => watch.RecordWorks == true, 0);
             }
 
-            // The temperature history: learns the usual, warns once for a lasting difference, starts over after a cleaning.
+            // The temperature history, by degrees per watt over idle: a warmer room is not a warning, dust is; a
+            // cleaning starts it over; a part without a power reading is followed by load.
             {
                 var history = new TemperatureHistory(keep: false);
                 HotterThanNormal? warned = null;
                 int warnings = 0;
                 history.Hotter += h => { warned = h; warnings++; };
-                var day0 = new DateTime(2026, 1, 1, 12, 0, 0);
-                void Day(DateTime day, float cpu)
+                var day0 = new DateTime(2026, 1, 1, 8, 0, 0);
+                // A day: 40 readings at rest (20 W) and 60 under load (80 W), 11 minutes apart (the history saves and
+                // checks every ten). At rest the CPU sits 10° over the room; under load it rises perWatt° per watt more.
+                void Day(int d, double room, double perWatt, double fan = 1000)
                 {
-                    // 100 readings over the afternoon, 11 minutes apart: the history saves and checks every ten.
                     for (int i = 0; i < 100; i++)
-                        history.Add(new SystemSnapshot { CpuTemp = cpu, CpuLoad = 15, GpuTemp = 40, GpuLoad = 5 }, day.AddMinutes(i * 11));
+                    {
+                        bool idle = i % 5 < 2;
+                        double temp = room + 10 + (idle ? 0 : perWatt * 60);
+                        history.Add(new SystemSnapshot
+                        {
+                            CpuTemp = (float)temp, CpuLoad = idle ? 3 : 45, CpuPowerW = idle ? 20 : 80, CpuFanRpm = (float)(idle ? 600 : fan)
+                        }, day0.AddDays(d).AddMinutes(i * 11));
+                    }
                 }
-                for (int d = 0; d < 30; d++) Day(day0.AddDays(d), 45);
-                Check("history: a month at the usual temperature, no warning", () => warnings == 0 && history.Report(day0.AddDays(30)).Cpu is { Degrees: < 1 }, 0);
-                for (int d = 30; d < 37; d++) Day(day0.AddDays(d), 56);
-                Check("history: a week 11 °C warmer, one warning for the CPU", () => warnings == 1 && warned is { Part: "cpu", Degrees: >= 8 }, 0);
-                history.MarkCleaned(day0.AddDays(37));
-                for (int d = 37; d < 50; d++) Day(day0.AddDays(d), 47);
-                Check("history: after a cleaning, compared with itself again", () => warnings == 1 && history.Report(day0.AddDays(50)).Cpu is { Degrees: < 1 }, 0);
-                HistoryReport months = history.Report(day0.AddDays(50));
-                Check("history: months charted at the usual load", () => months.CpuBand == 1 && months.GpuBand == 0 && months.Months[^3].Cpu is null && months.Months[^2].Cpu is > 44 and < 46, 0);
+                for (int d = 0; d < 30; d++) Day(d, room: 22, perWatt: 0.3);
+                Check("history: a month as usual, no warning", () => warnings == 0 && history.Report(day0.AddDays(30)).Cpu is { Degrees: < 0.5 and > -0.5 }, 0);
+                for (int d = 30; d < 37; d++) Day(d, room: 32, perWatt: 0.3);
+                Check("history: a week 10° warmer in the room, no warning (by load it would be +10°)",
+                    () => warnings == 0 && history.Report(day0.AddDays(37)).Cpu is { Degrees: < 0.5 and > -0.5 }, 0);
+                for (int d = 37; d < 44; d++) Day(d, room: 22, perWatt: 0.45, fan: 1200);
+                Check("history: dust (0.30 to 0.45 °C/W, 9° at 60 W over idle), one warning, the fan 20% faster",
+                    () => warnings == 1 && warned is { Part: "cpu", Degrees: >= 8, PerWattBefore: > 0.29 and < 0.31 } &&
+                        history.Report(day0.AddDays(44)).Cpu is { PerWattNow: > 0.44 and < 0.46, FanPercent: > 19 and < 21 }, 0);
+                history.MarkCleaned(day0.AddDays(44));
+                for (int d = 44; d < 58; d++) Day(d, room: 22, perWatt: 0.3);
+                Check("history: after a cleaning, compared with itself again", () => warnings == 1 && history.Report(day0.AddDays(58)).Cpu is { Degrees: < 0.5 and > -0.5 }, 0);
+                HistoryReport months = history.Report(day0.AddDays(58));
+                Check("history: charted as the rise over idle at the usual power (80-90 W)",
+                    () => months.CpuMethod is { Method: "power", From: 80, To: 90 } && months.Months[^3].Cpu is null && months.Months[^2].Cpu is > 17.9 and < 18.1, 0);
                 history.Clear();
                 Check("history: deleted, nothing left", () => history.Report(day0).Days == 0, 0);
+
+                // No power reading (the CPU without administrator mode): by load, the temperature itself.
+                var byLoad = new TemperatureHistory(keep: false);
+                for (int d = 0; d < 20; d++)
+                {
+                    for (int i = 0; i < 100; i++)
+                        byLoad.Add(new SystemSnapshot { CpuTemp = d < 14 ? 45 : 56, CpuLoad = 15 }, day0.Date.AddDays(d).AddMinutes(i * 11));
+                }
+                HistoryReport load = byLoad.Report(day0.AddDays(20));
+                Check("history: no power reading, followed by load", () => load.CpuMethod is { Method: "load", From: 10 } && load.Cpu is { Degrees: > 10.9 and < 11.1, PerWattNow: null }, 0);
+            }
+
+            // Drive health: each worsening is told once; a drive already failing when first seen is told about too.
+            {
+                var drives = new DriveHealth(() => null, keep: false);
+                var said = new List<string>();
+                drives.Worse += w => said.Add($"{w.Drive.Id}:{w.Reason}");
+                DateTime at = new(2026, 1, 1);
+                DriveHealthInfo Ssd(int life, DriveState state = DriveState.Good) =>
+                    new("ssd1", "Sample SSD", "nvme", state, life, 54000, 10000, new Dictionary<string, long>(), "smart");
+                DriveHealthInfo Hdd(DriveState state, long reallocated = 0) =>
+                    new("hdd1", "Sample HDD", "hdd", state, 100 - (int)Math.Min(40, reallocated / 2), null, 40000,
+                        new Dictionary<string, long> { ["reallocated"] = reallocated }, "smart", LifeEstimated: true);
+                drives.Update([Ssd(82), Hdd(DriveState.Good)], at);
+                Check("drives: all good, no warning", () => said.Count == 0 && drives.Latest.Count == 2, 0);
+                drives.Update([Ssd(18), Hdd(DriveState.Good)], at);
+                drives.Update([Ssd(17), Hdd(DriveState.Good)], at);
+                Check("drives: an SSD under 20% of life, told once", () => said.SequenceEqual(["ssd1:life20"]), 0);
+                drives.Update([Ssd(9), Hdd(DriveState.Caution, 12)], at);
+                drives.Update([Ssd(9), Hdd(DriveState.Unknown)], at);
+                drives.Update([Ssd(9), Hdd(DriveState.Caution, 14)], at);
+                Check("drives: under 10%, and a disk to caution, each once (an unknown reading changes nothing)",
+                    () => said.SequenceEqual(["ssd1:life20", "ssd1:life10", "hdd1:caution"]), 0);
+                drives.Update([Ssd(9), Hdd(DriveState.Bad, 300)], at);
+                drives.Update([Ssd(8, DriveState.Caution), Hdd(DriveState.Bad, 310), new("new1", "New", "ssd", DriveState.Caution, 50, null, null, new Dictionary<string, long>(), "smart")], at);
+                Check("drives: caution to bad, and a drive first seen already failing, told",
+                    () => said.Skip(3).SequenceEqual(["hdd1:bad", "ssd1:caution", "new1:caution"]), 0);
+                IReadOnlyList<DriveHealthInfo> merged = DriveHealth.Merge(
+                    [Ssd(80)],
+                    [new("other-id", "Sample SSD", "nvme", DriveState.Good, null, null, null, new Dictionary<string, long>(), "windows"),
+                     new("usb1", "USB Box", "unknown", DriveState.Unknown, null, null, null, new Dictionary<string, long>(), "windows")]);
+                Check("drives: every drive shows, SMART where it is given, Windows' state for the rest",
+                    () => merged.Count == 2 && merged[0].Source == "smart" && merged[1] is { Name: "USB Box", Source: "windows" }, 0);
+                // The verdict from the counters, as LibreHardwareHub judges them: a hard disk the reader gives no state
+                // for (unknown) with 48 sectors reallocated is caution, its life estimated at 76%; an attribute under
+                // its threshold is bad; CRC errors only explain (the cable).
+                SmartValue[] seagate = [new(0x03, 96, 0, 0), new(0x05, 100, 10, 48), new(0x09, 54, 0, 40240), new(0x0A, 100, 97, 0), new(0xC7, 200, 0, 3)];
+                var (hddState, hddFindings, hddLife) = DriveHealth.Evaluate(DriveState.Unknown, DriveHealth.Spins(seagate), seagate, null);
+                Check("drives: a hard disk with 48 sectors reallocated is caution, 76% estimated, the cable's errors only noted",
+                    () => hddState == DriveState.Caution && hddLife == 76 && hddFindings["reallocated"] == 48 && hddFindings["crc"] == 3 &&
+                        DriveHealth.PowerOnHours(seagate) == 40240, 0);
+                SmartValue[] failing = [new(0x03, 96, 0, 0), new(0x05, 5, 10, 2000), new(0x0A, 100, 97, 0)];
+                var (failState, failFindings, failLife) = DriveHealth.Evaluate(DriveState.Good, true, failing, null);
+                Check("drives: an attribute under its threshold is bad, life at most 50%",
+                    () => failState == DriveState.Bad && failFindings["belowThreshold"] == 1 && failLife <= 50, 0);
+                var (cleanState, cleanFindings, _) = DriveHealth.Evaluate(DriveState.Unknown, true, [new(0x03, 96, 0, 0), new(0x0A, 100, 97, 0)], null);
+                Check("drives: a clean hard disk is good", () => cleanState == DriveState.Good && cleanFindings.Count == 0, 0);
+
+                // The Drives view: its layout follows how many drives there are; the ones not good come first; more
+                // than fit take turns, page by page.
+                Check("drives view: one big, two in rows, four in a grid, more in a list (upright: rows up to four)",
+                    () => DrivesLayout.For(1, false).Mode == "big" && DrivesLayout.For(2, false).Mode == "rows" &&
+                        DrivesLayout.For(3, false).Mode == "grid" && DrivesLayout.For(4, false).Mode == "grid" &&
+                        DrivesLayout.For(5, false).Mode == "list" && DrivesLayout.For(4, true).Mode == "rows" && DrivesLayout.For(5, true).Mode == "list", 0);
+                IReadOnlyList<DriveCard> cards = DriveCard.Build(
+                    [new("a", "Good SSD", "nvme", DriveState.Good, 90, null, null, new Dictionary<string, long>(), "smart", Disk: 0),
+                     new("b", "Old HDD", "hdd", DriveState.Caution, 46, null, null, new Dictionary<string, long>(), "smart", LifeEstimated: true, Disk: 1)],
+                    [new DriveVolume('C', "", 0, 1000, 600), new DriveVolume('D', "", 0, 1000, 400), new DriveVolume('E', "", 1, 2000, 1500),
+                     new DriveVolume('G', "", 2, 500, 250)],
+                    n => $"Disk {n}");
+                Check("drives view: the failing drive first, volumes added up by drive, a drive only a volume tells of still shown",
+                    () => cards.Count == 3 && cards[0].Name == "Old HDD" && cards[1] is { Name: "Good SSD", Letters: "C: D:", UsedBytes: 1000, TotalBytes: 2000 } &&
+                        cards[2].Name == "Disk 2", 0);
+                IReadOnlyList<DriveCard> twelve = DriveSamples.Make(12);
+                DrivesLayout list = DrivesLayout.For(12, false);
+                Check("drives view: twelve drives in pages of seven, the second page the other five",
+                    () => DrivesLayout.Page(twelve, list, DateTime.UnixEpoch).Count == 7 &&
+                        DrivesLayout.Page(twelve, list, DateTime.UnixEpoch.AddSeconds(DrivesLayout.PageSeconds)).Count == 5, 0);
+                var withDrives = new Settings { Views = ["clock", "drives"] };
+                Check("drives view: takes its turn once there are drives, skipped before",
+                    () => DisplayService.ReadyViews(withDrives, ScreenData.Empty with { Drives = cards }).Contains(ScreenView.Drives) &&
+                        !DisplayService.ReadyViews(withDrives, ScreenData.Empty).Contains(ScreenView.Drives), 0);
+                Check("drives: read on their own only while something uses them",
+                    () => !DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["clock", "system"] }) &&
+                        DisplayService.DrivesWanted(new Settings { DriveWarning = true, Views = ["clock"] }) &&
+                        DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["drives"] }) &&
+                        DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["system"], SystemDesign = "custom", CustomTiles = ["cpu-temp", "drive-health"] }) &&
+                        !DisplayService.DrivesWanted(new Settings { DriveWarning = false, Views = ["clock"], SystemDesign = "custom", CustomTiles = ["drive-health"] }), 0);
+                var scheduled = new DriveHealth(() => [], keep: false);
+                scheduled.SetScheduled(true);
+                bool on = scheduled.Scheduled;
+                scheduled.SetScheduled(false);
+                Check("drives: the readings stop when nothing uses them", () => on && !scheduled.Scheduled, 0);
+                // A worn hard disk: told once, not again when a Windows-only reading comes between; then told again only
+                // when its health drops five points more.
+                var worn = new DriveHealth(() => [], keep: false);
+                var heard = new List<DriveWarning>();
+                worn.Worse += heard.Add;
+                DriveHealthInfo WornHdd(DriveState state, int? health, string source) =>
+                    new("S1", "Old HDD", "hdd", state, health, null, null, new Dictionary<string, long>(), source, LifeEstimated: true);
+                DateTime week = new(2026, 12, 3);
+                worn.Update([WornHdd(DriveState.Caution, 46, "smart")], week);
+                worn.Update([WornHdd(DriveState.Good, null, "windows")], week.AddHours(1));
+                worn.Update([WornHdd(DriveState.Caution, 44, "smart")], week.AddDays(2));
+                int beforeDrop = heard.Count;
+                worn.Update([WornHdd(DriveState.Caution, 41, "smart")], week.AddDays(7));
+                Check("drives: a worn disk told once, then again only when its health drops 5 points, from when",
+                    () => beforeDrop == 1 && heard.Count == 2 && heard[1] is { Reason: "drop", From: 46, Drive.Life: 41 } && heard[1].Since == week, 0);
+                DateTime noon = new(2026, 12, 10, 12, 0, 0);
+                Check("drives: a reading kept from before waits out its six hours; none, or an old one, is read shortly",
+                    () => DriveHealth.FirstDue(noon.AddHours(-1), noon) == TimeSpan.FromHours(5) &&
+                        DriveHealth.FirstDue(null, noon) == TimeSpan.FromSeconds(15) &&
+                        DriveHealth.FirstDue(noon.AddHours(-7), noon) == TimeSpan.FromSeconds(15) &&
+                        DriveHealth.FirstDue(noon.AddHours(1), noon) == TimeSpan.FromSeconds(15), 0);
+                Check("drives: the last reading survives a restart (kept as JSON)",
+                    () => System.Text.Json.JsonSerializer.Deserialize<DriveHealthData>(System.Text.Json.JsonSerializer.Serialize(
+                        new DriveHealthData { ReadAt = noon, Drives = [WornHdd(DriveState.Caution, 46, "smart") with { Findings = new Dictionary<string, long> { ["05"] = 48 } }] }))
+                        is { ReadAt: { } r, Drives: [{ Name: "Old HDD", State: DriveState.Caution, Life: 46, LifeEstimated: true } d] } && r == noon && d.Findings["05"] == 48, 0);
             }
             seen.Clear();
             link.Plugged = false;

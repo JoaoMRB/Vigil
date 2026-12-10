@@ -60,6 +60,7 @@ public static class SystemDesigns
         new("disk", "System drive"),
         new("disk-free", "Free space"),
         new("disk-temp", "Drive temperature"),
+        new("drive-health", "Drive health"),
         new("net-down", "Download"),
         new("net-up", "Upload"),
         new("volume", "Volume"),
@@ -581,6 +582,7 @@ public sealed partial class ScreenRenderer
             "ram" => new Tile("MEMORY", Number(s.RamUsedGb, "0.0", "GB", AlertFlags.Ram), 0.4f, OfTotal(s.RamTotalGb), s.RamTotalGb is > 0 ? Fraction(s.RamUsedGb, s.RamTotalGb) : null, cpu),
             "disk" => new Tile("DRIVE", Percent(s.DiskUsedPct, AlertFlags.Disk), 0.5f, s.DiskName.Length > 0 ? $"{s.DiskName} used" : "", Of(s.DiskUsedPct, 100), cpu),
             "disk-temp" => new Tile("DRIVE TEMP", Temp(s.DiskTemp, AlertFlags.DriveTemp), 1, s.DiskTemp is null ? FanNote(s) : s.DiskName, Of(s.DiskTemp, 100), gpu),
+            "drive-health" => DriveTile(s, cpu),
             "net-down" => RateTile("DOWNLOAD", s.NetDownBps, cpu),
             "net-up" => RateTile("UPLOAD", s.NetUpBps, gpu),
             "volume" => new Tile("VOLUME", s.Muted ? None() : Percent(s.VolumePct), 0.5f, s.Muted ? "Muted" : "", s.Muted ? 0 : Of(s.VolumePct, 100), cpu),
@@ -588,6 +590,20 @@ public sealed partial class ScreenRenderer
                 new Big(now.ToString(o.Use24h ? "HH:mm" : "h:mm", CultureInfo.InvariantCulture), o.Use24h ? "" : now.ToString("tt", CultureInfo.InvariantCulture), false),
                 0.4f, now.ToString("d", o.Culture), null, gpu)
         };
+
+        // The drive that is doing worst: its life left when it is an SSD, otherwise its state in a word. Read every six
+        // hours (DriveHealth), so it shows "–" for the first minute after start.
+        static Tile DriveTile(SystemSnapshot s, SKColor color)
+        {
+            if (s.Drives.Count == 0) return new Tile("DRIVE HEALTH", new Big("–", "", false), 0.5f, "Not read yet", null, color);
+            DriveHealthInfo worst = s.Drives.OrderByDescending(d => d.State).ThenBy(d => d.Life ?? 101).First();
+            bool hot = worst.State >= DriveState.Caution;
+            string word = worst.State switch { DriveState.Good => "OK", DriveState.Caution => "WARN", DriveState.Bad => "BAD", _ => "?" };
+            string others = s.Drives.Count > 1 ? Inv($" · {s.Drives.Count} drives") : "";
+            return worst.Life is { } life
+                ? new Tile("DRIVE HEALTH", new Big(Inv($"{life}"), "%", hot), 0.5f, $"{worst.Name} {(worst.LifeEstimated ? "health" : "life")}{others}", life / 100f, color)
+                : new Tile("DRIVE HEALTH", new Big(word, "", hot), 0.5f, worst.Name + others, null, color);
+        }
 
         static Tile RateTile(string label, float? bytesPerSecond, SKColor color)
         {

@@ -77,6 +77,8 @@ public sealed class DisplayService : IDisposable
     private long _summaryUntil;
     /// <summary>The sensors the summary reads, whatever the system design shows.</summary>
     private const SensorNeeds SummaryNeeds = SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory;
+    /// <summary>The temperature history learns from the CPU and the GPU (temperature, load, power) whenever the sensors run.</summary>
+    private const SensorNeeds HistoryNeeds = SensorNeeds.Cpu | SensorNeeds.Gpu;
 
     /// <param name="newLink">The display to drive. The real one over USB unless given (the simulator passes its own).</param>
     /// <param name="fullScreen">Whether a game fills the PC's screen. Windows is asked unless given (the simulator pretends).</param>
@@ -88,7 +90,11 @@ public sealed class DisplayService : IDisposable
         ConfigureSources();
         _thread = new Thread(Run) { IsBackground = true, Name = "Display" };
         // Every reading the sensors take goes into the history, whatever asked for it.
-        Sensors.Polled += snapshot => History.Add(snapshot, DateTime.Now);
+        Sensors.Polled += snapshot =>
+        {
+            // The history only learns for its warning: with that off, nothing is kept.
+            if (_settings.HotterWarning) History.Add(snapshot, DateTime.Now);
+        };
     }
 
     /// <summary>The PC's sensors. They are only polled while the system view is on.</summary>
@@ -98,6 +104,17 @@ public sealed class DisplayService : IDisposable
     public TemperatureHistory History => LazyInitializer.EnsureInitialized(ref _history, () => new TemperatureHistory(KeepFiles));
 
     private TemperatureHistory? _history;
+
+    /// <summary>The drives' health, read now and then (see <see cref="DriveHealth"/>); the screen's card shows the latest.</summary>
+    public DriveHealth Drives => LazyInitializer.EnsureInitialized(ref _drives, () =>
+    {
+        var drives = new DriveHealth(() => Sensors.ReadDrives(), KeepFiles);
+        drives.Changed += () => Sensors.Drives = drives.Latest;
+        Sensors.Drives = drives.Latest; // the reading kept from before, until the next
+        return drives;
+    });
+
+    private DriveHealth? _drives;
 
     /// <summary>The weather. Only fetched while the weather view is on and a city is chosen.</summary>
     public WeatherService Weather { get; } = new();
@@ -223,7 +240,12 @@ public sealed class DisplayService : IDisposable
     /// <summary>Raised on the display thread whenever <see cref="Status"/> changes.</summary>
     public event Action? StatusChanged;
 
-    public void Start() => _thread.Start();
+    public void Start()
+    {
+        _thread.Start();
+        _started = true;
+        Drives.SetScheduled(DrivesWanted(_settings));
+    }
 
     /// <summary>Call after changing the settings: the next frame uses them.</summary>
     public void ApplySettings()
@@ -311,6 +333,7 @@ public sealed class DisplayService : IDisposable
         Media.Dispose();
         Capture.Dispose();
         _history?.Dispose();
+        _drives?.Dispose();
         _stop.Dispose();
         _wake.Dispose();
         _readyToSleep.Dispose();
@@ -327,7 +350,8 @@ public sealed class DisplayService : IDisposable
             s.Views.Contains("world") ? WorldClocks.Rows(s.WorldClocks, now, s.Use24h) : [],
             Media.Latest,
             summary,
-            s.Capture.Mic || s.Capture.Camera ? Capture.Latest : null);
+            s.Capture.Mic || s.Capture.Camera ? Capture.Latest : null,
+            s.Views.Contains("drives") ? DriveCards(now) : null);
         Theme theme = Themes.Resolve(s.Theme);
         SystemStyle style = SystemDesigns.Resolve(theme, s.SystemDesign, s.Designs.GetValueOrDefault(s.SystemDesign), s.CustomTiles, s.Alerts.Outline);
         var options = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _text, style, s.Orientation,
@@ -338,6 +362,39 @@ public sealed class DisplayService : IDisposable
             : summary is not null ? ScreenView.GameSummary
             : ViewFor(s, now, data, HeldView);
         return (view, options, data);
+    }
+
+    private IReadOnlyList<DriveVolume> _volumes = [];
+    private DateTime _volumesAt;
+    private int _readingVolumes;
+
+    /// <summary>
+    /// The Drives view's cards. The volumes' space is asked of Windows every minute, the drives' health and temperature
+    /// every five (resting hard disks are not woken: DriveHealth), both off this thread.
+    /// </summary>
+    private IReadOnlyList<DriveCard> DriveCards(DateTime now)
+    {
+        if ((now - _volumesAt).Duration() >= TimeSpan.FromMinutes(1) && Interlocked.Exchange(ref _readingVolumes, 1) == 0)
+        {
+            _volumesAt = now;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    _volumes = DriveSpace.ReadVolumes();
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    Log.Warn("drive space", e);
+                }
+                finally
+                {
+                    Volatile.Write(ref _readingVolumes, 0);
+                }
+            });
+            Drives.RefreshIfOlder(TimeSpan.FromMinutes(5));
+        }
+        return DriveCard.Build(Drives.Latest, _volumes, _text.DriveName);
     }
 
     /// <summary>The id a view has in the settings ("clock", "system"...).</summary>
@@ -439,10 +496,21 @@ public sealed class DisplayService : IDisposable
                 case "weather" when data.Weather is not null: ready.Add(ScreenView.Weather); break;
                 case "world" when data.WorldClocks.Count > 0: ready.Add(ScreenView.World); break;
                 case "music" when data.Music is { Playing: true }: ready.Add(ScreenView.Music); break;
+                case "drives" when data.Drives is { Count: > 0 }: ready.Add(ScreenView.Drives); break;
             }
         }
         return ready;
     }
+
+    private volatile bool _started;
+
+    /// <summary>
+    /// Whether anything uses the drives' health: the Drives view, the Custom design's drive card while the system view
+    /// shows, or the warnings. Without any, they are only read when the window asks (its Read button).
+    /// </summary>
+    public static bool DrivesWanted(Settings s) =>
+        s.DriveWarning || s.Views.Contains("drives") ||
+        (s.Views.Contains("system") || s.GameView == "system") && s.SystemDesign == "custom" && s.CustomTiles.Contains("drive-health");
 
     private void ConfigureSources()
     {
@@ -453,6 +521,7 @@ public sealed class DisplayService : IDisposable
         Weather.Configure(_settings.Views.Contains("weather"), _settings.WeatherCity);
         Media.SetEnabled(_settings.Views.Contains("music"));
         Capture.Configure(_settings.Capture.Mic, _settings.Capture.Camera);
+        if (_started) Drives.SetScheduled(DrivesWanted(_settings));
     }
 
     /// <summary>
@@ -462,9 +531,12 @@ public sealed class DisplayService : IDisposable
     private void ConfigureSensors()
     {
         bool summing = _inGame && _settings.GameSummary.On;
-        Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles) | (summing ? SummaryNeeds : SensorNeeds.None);
+        Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles) | (summing ? SummaryNeeds : SensorNeeds.None)
+            | (_settings.HotterWarning ? HistoryNeeds : SensorNeeds.None);
         UpdateSensorPause();
-        Sensors.SetEnabled(_settings.Views.Contains("system") || _settings.GameView == "system" || summing);
+        // For a game shown as the system view, the sensors start with the game (it is held 5 s first, time enough for
+        // their first reading), not all along waiting for one: they are most of the memory Vigil takes.
+        Sensors.SetEnabled(_settings.Views.Contains("system") || _inGame && _settings.GameView == "system" || summing);
     }
 
     private void Run()

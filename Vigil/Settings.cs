@@ -84,6 +84,9 @@ public sealed class Settings
     /// <summary>A notification when the PC runs clearly warmer than it used to, at the same load.</summary>
     public bool HotterWarning { get; set; } = true;
 
+    /// <summary>A notification when a drive gets worse: its state, or an SSD's life under 20% and 10%.</summary>
+    public bool DriveWarning { get; set; } = true;
+
     /// <summary>The first-run guide was seen (or skipped). False only for a settings file that did not exist yet.</summary>
     public bool GuideDone { get; set; } = true;
     /// <summary>The user closed the window's guide to turning the CPU temperature on.</summary>
@@ -152,7 +155,7 @@ public sealed class Settings
     /// </summary>
     public void Save() => DataFiles.WriteSafely(FilePath, JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions));
 
-    public static readonly string[] AllViews = ["clock", "system", "weather", "world", "music"];
+    public static readonly string[] AllViews = ["clock", "system", "weather", "world", "music", "drives"];
 
     /// <summary>Repairs whatever a hand-edited or older file got wrong.</summary>
     public void Normalise()

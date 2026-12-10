@@ -28,7 +28,9 @@ Vigil/
   Settings.cs       the settings file and the start-up entry
   DataFiles.cs      the other files next to it (last game, temperature history), written the safe way
   GameSummary.cs    the summary after a game: its settings, the recorder, the numbers
-  TemperatureHistory.cs  daily temperatures by load band, and the "hotter than normal" check
+  TemperatureHistory.cs  daily temperatures by power over idle (and by load), and the "hotter than normal" check
+  DriveHealth.cs         the drives' health (SMART or Windows' state) every six hours, and its warnings
+  DriveSpace.cs          the volumes on each drive and whether a hard disk rests, asked of Windows without waking it
   CaptureWatch.cs   whether the microphone or the camera is in use (Windows' own record of it)
   Simulator.cs      --simulate and --simulate-test
   Log.cs            the log in %LocalAppData%\Vigil\logs
@@ -43,6 +45,7 @@ docs/images/        the README's pictures (see below)
 ```powershell
 Vigil.exe --png out.png --view system --design dashboard --sample   # draw one screen to a file
 Vigil.exe --sensors sensors.txt                                     # list every sensor found on this PC
+Vigil.exe --drives drives.txt                                       # the drives' health: SMART (as administrator) and Windows' state
 Vigil.exe --window-png out.png [--tall] [--script "js"]             # capture the settings window
 Vigil.exe --simulate                                                # a pretend display in a window
 Vigil.exe --simulate-test report.txt                                # the link logic, PASS or FAIL per case
@@ -62,12 +65,15 @@ the temp folder to one only administrators can write to, and checks that writing
 link are refused, and that the same write without `AsUser` would have gone through. It also registers a task named
 `Vigil-selftest` the way the start-up task is registered, without a file, and removes it. It leaves nothing behind.
 
-**`--png`** takes `--view` (clock, system, weather, world, music or summary), `--design`, `--theme`, `--orientation`
+**`--png`** takes `--view` (clock, system, weather, world, music, drives or summary; drives with `--sample` takes `--drive-count N`), `--design`, `--theme`, `--orientation`
 (landscape, landscape-flipped, portrait-right or portrait-left), `--tiles` for the Custom design's cards
 (`cpu-temp,gpu-fan,...`), `--items` for the readings of the summary after a game (`cpu-temp-max,power-max,...`,
 always with made-up numbers), `--capture mic,muted,cam` with `--corner top-left` for the microphone and camera
 warning, and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
 instead of this PC's, and `--sample-names "CPU,GPU"` names their CPU and GPU.
+
+**`--game-check report.txt [--seconds 10]`** writes, once a second, whether the window in front counts as a game
+filling the screen, to try the detection with a game, a video or a maximized app.
 
 **`--simulate`** opens a pretend display, with buttons to pull the cable, stall the link, refuse connections, lock
 the PC, put it to sleep and start a full-screen game (one of 10 seconds or more gets its summary after it).
