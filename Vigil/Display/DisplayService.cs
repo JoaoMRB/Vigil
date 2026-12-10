@@ -110,6 +110,7 @@ public sealed class DisplayService : IDisposable
     {
         var drives = new DriveHealth(() => Sensors.ReadDrives(), KeepFiles);
         drives.Changed += () => Sensors.Drives = drives.Latest;
+        Sensors.Drives = drives.Latest; // the reading kept from before, until the next
         return drives;
     });
 

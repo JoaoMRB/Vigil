@@ -15,7 +15,8 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   health drops 5 points more, with from what, to what and since when. A reading of Windows' own state (without
   administrator mode) never undoes what was told, so the same warning does not come back after one.
   The drives are read on their own only while something uses them (the Drives view, the
-  Custom card, the warnings): shortly after start, then every six hours. Otherwise only with the card's *Read now*
+  Custom card, the warnings): every six hours. The last reading is kept, so after a restart it shows at once and the
+  drives are read again only once it is six hours old. Otherwise only with the card's *Read now*
   button; opening the tab reads nothing. A hard disk that is resting
   is never woken up to be read: Vigil asks Windows whether it spins first, and keeps its last reading if not. The
   SMART data needs administrator mode; without it, Windows' own state of each drive is shown.

@@ -40,6 +40,11 @@ public sealed record DriveWarning(DriveHealthInfo Drive, string Reason, int? Fro
 public sealed class DriveHealthData
 {
     public Dictionary<string, DriveMark> Marks { get; set; } = [];
+
+    /// <summary>The last reading and when: shown at once on the next start, which reads again only once it is old.</summary>
+    public DateTime? ReadAt { get; set; }
+
+    public List<DriveHealthInfo> Drives { get; set; } = [];
 }
 
 /// <param name="Life">The lowest life step warned about: 100 (none yet), 20 or 10.</param>
@@ -71,6 +76,11 @@ public sealed class DriveHealth : IDisposable
     {
         _readSmart = readSmart;
         _keep = keep;
+        if (keep && Data.ReadAt is { } at)
+        {
+            Latest = Data.Drives;
+            ReadAt = at;
+        }
     }
 
     /// <summary>The drives at the last reading; empty before the first.</summary>
@@ -100,13 +110,24 @@ public sealed class DriveHealth : IDisposable
     {
         lock (_lock)
         {
-            if (on) _timer ??= new System.Threading.Timer(_ => Refresh(), null, FirstRead, ReadEvery);
+            if (on) _timer ??= new System.Threading.Timer(_ => Refresh(), null, FirstDue(ReadAt, DateTime.Now), ReadEvery);
             else
             {
                 _timer?.Dispose();
                 _timer = null;
             }
         }
+    }
+
+    /// <summary>
+    /// When the first reading is due: a reading kept from before (the PC restarted) waits out its six hours; none, or an
+    /// older one, is read shortly.
+    /// </summary>
+    public static TimeSpan FirstDue(DateTime? readAt, DateTime now)
+    {
+        if (readAt is not { } at || at > now) return FirstRead;
+        TimeSpan left = ReadEvery - (now - at);
+        return left > FirstRead ? left : FirstRead;
     }
 
     /// <summary>Whether the readings run on their own.</summary>
@@ -160,6 +181,9 @@ public sealed class DriveHealth : IDisposable
             Latest = drives;
             ReadAt = now;
             warnings.AddRange(Check(drives, now));
+            Data.Drives = [.. drives];
+            Data.ReadAt = now;
+            if (_keep) DataFiles.Write(FileName, Data);
         }
         foreach (DriveWarning warning in warnings)
         {
@@ -177,7 +201,6 @@ public sealed class DriveHealth : IDisposable
     private List<DriveWarning> Check(IReadOnlyList<DriveHealthInfo> drives, DateTime now)
     {
         var warnings = new List<DriveWarning>();
-        bool changed = false;
         foreach (DriveHealthInfo drive in drives)
         {
             if (drive.Id.Length == 0) continue;
@@ -212,13 +235,8 @@ public sealed class DriveHealth : IDisposable
             }
 
             var mark = new DriveMark(state, lifeStep, health, healthAt);
-            if (mark != m)
-            {
-                Data.Marks[drive.Id] = mark;
-                changed = true;
-            }
+            Data.Marks[drive.Id] = mark; // written with the reading, by Update
         }
-        if (changed && _keep) DataFiles.Write(FileName, Data);
         return warnings;
     }
 

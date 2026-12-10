@@ -398,6 +398,16 @@ public static class Simulator
                 worn.Update([WornHdd(DriveState.Caution, 41, "smart")], week.AddDays(7));
                 Check("drives: a worn disk told once, then again only when its health drops 5 points, from when",
                     () => beforeDrop == 1 && heard.Count == 2 && heard[1] is { Reason: "drop", From: 46, Drive.Life: 41 } && heard[1].Since == week, 0);
+                DateTime noon = new(2026, 12, 10, 12, 0, 0);
+                Check("drives: a reading kept from before waits out its six hours; none, or an old one, is read shortly",
+                    () => DriveHealth.FirstDue(noon.AddHours(-1), noon) == TimeSpan.FromHours(5) &&
+                        DriveHealth.FirstDue(null, noon) == TimeSpan.FromSeconds(15) &&
+                        DriveHealth.FirstDue(noon.AddHours(-7), noon) == TimeSpan.FromSeconds(15) &&
+                        DriveHealth.FirstDue(noon.AddHours(1), noon) == TimeSpan.FromSeconds(15), 0);
+                Check("drives: the last reading survives a restart (kept as JSON)",
+                    () => System.Text.Json.JsonSerializer.Deserialize<DriveHealthData>(System.Text.Json.JsonSerializer.Serialize(
+                        new DriveHealthData { ReadAt = noon, Drives = [WornHdd(DriveState.Caution, 46, "smart") with { Findings = new Dictionary<string, long> { ["05"] = 48 } }] }))
+                        is { ReadAt: { } r, Drives: [{ Name: "Old HDD", State: DriveState.Caution, Life: 46, LifeEstimated: true } d] } && r == noon && d.Findings["05"] == 48, 0);
             }
             seen.Clear();
             link.Plugged = false;
