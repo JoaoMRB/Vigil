@@ -629,16 +629,35 @@ function showHistory(message) {
   } else {
     const hottest = parts.reduce((a, b) => (b.now.degrees > a.now.degrees ? b : a));
     if (hottest.now.degrees >= 8) {
-      status.textContent = t('history.hotter', { part: hottest.label, degrees: degrees(hottest.now.degrees) });
+      // Without a power reading the part is compared at the same load, and the text says so.
+      status.textContent = t(hottest.now.perWattNow == null ? 'history.hotterLoad' : 'history.hotter', { part: hottest.label, degrees: degrees(hottest.now.degrees), detail: perWattNote(hottest.now) });
       status.dataset.state = 'warn';
     } else {
-      status.textContent = t('history.normal', { compare: parts.map(p => `${p.label} ${signedDegrees(p.now.degrees)}`).join(', ') });
+      status.textContent = t('history.normal', { compare: parts.map(p => `${p.label} ${signedDegrees(p.now.degrees)}${fanNote(p.now)}`).join(', ') });
     }
   }
 
   $('history-chart').hidden = !known;
   $('history-table-wrap').hidden = !known;
   if (known) drawHistory();
+}
+
+/** A month's value: by power, the rise over idle ("+18 °C"); by load, the temperature itself. */
+function value(part, v) {
+  return history[part + 'Method']?.method === 'power' ? signedDegrees(v) : degrees(v);
+}
+
+/** " (0.30 → 0.45 °C/W)": how much it rises per watt, before and now. */
+function perWattNote(now) {
+  if (now.perWattBefore == null || now.perWattNow == null) return '';
+  const f = new Intl.NumberFormat(document.documentElement.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return t('history.perWatt', { before: f.format(now.perWattBefore), now: f.format(now.perWattNow) }) + fanNote(now);
+}
+
+/** " · fan +12%" when the fan turns clearly faster or slower than before at the same power. */
+function fanNote(now) {
+  if (now.fanPercent == null || Math.abs(now.fanPercent) < 5) return '';
+  return ' · ' + t('history.fan', { percent: new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 0, signDisplay: 'exceptZero' }).format(now.fanPercent) });
 }
 
 /** A line per part over the last twelve months, a dashed mark where the PC was cleaned, a tip on hover. */
@@ -694,9 +713,10 @@ function drawHistory() {
   svg.push('</svg>');
   $('history-plot').innerHTML = svg.join('');
 
-  const usual = band => (band < 0 ? '' : t('history.band', { from: band * 10, to: band * 10 + 10 }));
+  // How each part is followed: by power, the rise over its idle at its usual watts; without a power reading, by load.
+  const usual = method => (!method ? '' : t(method.method === 'power' ? 'history.bandPower' : 'history.band', { from: method.from, to: method.to }));
   $('history-legend').innerHTML = HISTORY_SERIES.map(s =>
-    `<span><i style="background:${s.color}"></i>${s.label} <small>${usual(history[s.id + 'Band'])}</small></span>`).join('') +
+    `<span><i style="background:${s.color}"></i>${s.label} <small>${usual(history[s.id + 'Method'])}</small></span>`).join('') +
     (cleanedMonths.size ? `<span><i class="dash"></i>${t('history.cleanedMark')}</span>` : '');
 
   const tip = $('history-tip'), cross = $('history-cross'), plot = $('history-plot');
@@ -707,7 +727,7 @@ function drawHistory() {
       cross.setAttribute('x2', x(i));
       cross.setAttribute('visibility', 'visible');
       const rows = HISTORY_SERIES.map(s =>
-        `<span><i style="background:${s.color}"></i>${s.label}<b>${m[s.id] == null ? '–' : degrees(m[s.id])}</b></span>`).join('');
+        `<span><i style="background:${s.color}"></i>${s.label}<b>${m[s.id] == null ? '–' : value(s.id, m[s.id])}</b></span>`).join('');
       tip.innerHTML = `<strong>${monthName(m.month, { month: 'long', year: 'numeric' })}</strong>${rows}` +
         (cleanedMonths.has(m.month) ? `<em>${t('history.cleanedMark')}</em>` : '');
       tip.hidden = false;
@@ -721,7 +741,7 @@ function drawHistory() {
   // The same numbers as a table, for whoever reads better that way (or with a screen reader).
   $('history-table').innerHTML = `<thead><tr><th>${t('history.month')}</th>${HISTORY_SERIES.map(s => `<th>${s.label}</th>`).join('')}</tr></thead><tbody>` +
     months.filter(m => m.cpu != null || m.gpu != null).map(m =>
-      `<tr><td>${monthName(m.month, { month: 'long', year: 'numeric' })}</td>${HISTORY_SERIES.map(s => `<td>${m[s.id] == null ? '–' : degrees(m[s.id])}</td>`).join('')}</tr>`).join('') +
+      `<tr><td>${monthName(m.month, { month: 'long', year: 'numeric' })}</td>${HISTORY_SERIES.map(s => `<td>${m[s.id] == null ? '–' : value(s.id, m[s.id])}</td>`).join('')}</tr>`).join('') +
     '</tbody>';
 }
 

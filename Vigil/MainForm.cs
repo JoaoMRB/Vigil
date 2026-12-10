@@ -730,14 +730,21 @@ public sealed class MainForm : Form
     private void SendHistory()
     {
         HistoryReport report = _display.History.Report(DateTime.Now);
-        static object? Part(HotterThanNormal? h) => h is null ? null : new { degrees = Math.Round(h.Degrees, 1) };
+        static object? Part(HotterThanNormal? h) => h is null ? null : new
+        {
+            degrees = Math.Round(h.Degrees, 1),
+            perWattBefore = Round3(h.PerWattBefore),
+            perWattNow = Round3(h.PerWattNow),
+            fanPercent = Round(h.FanPercent)
+        };
+        static object? Method(PartMethod? m) => m is null ? null : new { method = m.Method, from = m.From, to = m.To };
         Post(new
         {
             type = "history",
             days = report.Days,
             months = report.Months.Select(m => new { month = m.Month, cpu = Round(m.Cpu), gpu = Round(m.Gpu) }),
-            cpuBand = report.CpuBand,
-            gpuBand = report.GpuBand,
+            cpuMethod = Method(report.CpuMethod),
+            gpuMethod = Method(report.GpuMethod),
             cleaned = report.Cleaned,
             cpu = Part(report.Cpu),
             gpu = Part(report.Gpu),
@@ -745,6 +752,7 @@ public sealed class MainForm : Form
         });
 
         static double? Round(double? value) => value is { } v ? Math.Round(v, 1) : null;
+        static double? Round3(double? value) => value is { } v ? Math.Round(v, 3) : null;
     }
 
     private void Post(object message)

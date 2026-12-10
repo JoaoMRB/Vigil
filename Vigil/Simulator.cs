@@ -185,6 +185,11 @@ public static class Simulator
             Thread.Sleep(500);
             Check("game, briefly (Alt+Tab): still the usual view", () => Showing() == ScreenView.Clock, 0);
             Check("game: the system view after the hold", () => display.Gaming && Showing() == ScreenView.System, 3000);
+            // The System view is off (only the clock takes turns): the sensors go on for the game all the same.
+            int polls = 0;
+            display.Sensors.Polled += _ => Interlocked.Increment(ref polls);
+            Check("game, System view off: the sensors are read for it", () => Volatile.Read(ref polls) >= 2 &&
+                display.Frame(DateTime.Now) is { View: ScreenView.System, Data.System: { CpuLoad: not null } or { RamUsedGb: not null } }, 10000);
             link.GameFullScreen = false;
             Check("game over: the usual view after the hold", () => !display.Gaming && Showing() == ScreenView.Clock, 3000);
             link.GameFullScreen = true;
@@ -246,30 +251,55 @@ public static class Simulator
                 Check("camera: gaps in the recording start the count over", () => watch.RecordWorks == true, 0);
             }
 
-            // The temperature history: learns the usual, warns once for a lasting difference, starts over after a cleaning.
+            // The temperature history, by degrees per watt over idle: a warmer room is not a warning, dust is; a
+            // cleaning starts it over; a part without a power reading is followed by load.
             {
                 var history = new TemperatureHistory(keep: false);
                 HotterThanNormal? warned = null;
                 int warnings = 0;
                 history.Hotter += h => { warned = h; warnings++; };
-                var day0 = new DateTime(2026, 1, 1, 12, 0, 0);
-                void Day(DateTime day, float cpu)
+                var day0 = new DateTime(2026, 1, 1, 8, 0, 0);
+                // A day: 40 readings at rest (20 W) and 60 under load (80 W), 11 minutes apart (the history saves and
+                // checks every ten). At rest the CPU sits 10° over the room; under load it rises perWatt° per watt more.
+                void Day(int d, double room, double perWatt, double fan = 1000)
                 {
-                    // 100 readings over the afternoon, 11 minutes apart: the history saves and checks every ten.
                     for (int i = 0; i < 100; i++)
-                        history.Add(new SystemSnapshot { CpuTemp = cpu, CpuLoad = 15, GpuTemp = 40, GpuLoad = 5 }, day.AddMinutes(i * 11));
+                    {
+                        bool idle = i % 5 < 2;
+                        double temp = room + 10 + (idle ? 0 : perWatt * 60);
+                        history.Add(new SystemSnapshot
+                        {
+                            CpuTemp = (float)temp, CpuLoad = idle ? 3 : 45, CpuPowerW = idle ? 20 : 80, CpuFanRpm = (float)(idle ? 600 : fan)
+                        }, day0.AddDays(d).AddMinutes(i * 11));
+                    }
                 }
-                for (int d = 0; d < 30; d++) Day(day0.AddDays(d), 45);
-                Check("history: a month at the usual temperature, no warning", () => warnings == 0 && history.Report(day0.AddDays(30)).Cpu is { Degrees: < 1 }, 0);
-                for (int d = 30; d < 37; d++) Day(day0.AddDays(d), 56);
-                Check("history: a week 11 °C warmer, one warning for the CPU", () => warnings == 1 && warned is { Part: "cpu", Degrees: >= 8 }, 0);
-                history.MarkCleaned(day0.AddDays(37));
-                for (int d = 37; d < 50; d++) Day(day0.AddDays(d), 47);
-                Check("history: after a cleaning, compared with itself again", () => warnings == 1 && history.Report(day0.AddDays(50)).Cpu is { Degrees: < 1 }, 0);
-                HistoryReport months = history.Report(day0.AddDays(50));
-                Check("history: months charted at the usual load", () => months.CpuBand == 1 && months.GpuBand == 0 && months.Months[^3].Cpu is null && months.Months[^2].Cpu is > 44 and < 46, 0);
+                for (int d = 0; d < 30; d++) Day(d, room: 22, perWatt: 0.3);
+                Check("history: a month as usual, no warning", () => warnings == 0 && history.Report(day0.AddDays(30)).Cpu is { Degrees: < 0.5 and > -0.5 }, 0);
+                for (int d = 30; d < 37; d++) Day(d, room: 32, perWatt: 0.3);
+                Check("history: a week 10° warmer in the room, no warning (by load it would be +10°)",
+                    () => warnings == 0 && history.Report(day0.AddDays(37)).Cpu is { Degrees: < 0.5 and > -0.5 }, 0);
+                for (int d = 37; d < 44; d++) Day(d, room: 22, perWatt: 0.45, fan: 1200);
+                Check("history: dust (0.30 to 0.45 °C/W, 9° at 60 W over idle), one warning, the fan 20% faster",
+                    () => warnings == 1 && warned is { Part: "cpu", Degrees: >= 8, PerWattBefore: > 0.29 and < 0.31 } &&
+                        history.Report(day0.AddDays(44)).Cpu is { PerWattNow: > 0.44 and < 0.46, FanPercent: > 19 and < 21 }, 0);
+                history.MarkCleaned(day0.AddDays(44));
+                for (int d = 44; d < 58; d++) Day(d, room: 22, perWatt: 0.3);
+                Check("history: after a cleaning, compared with itself again", () => warnings == 1 && history.Report(day0.AddDays(58)).Cpu is { Degrees: < 0.5 and > -0.5 }, 0);
+                HistoryReport months = history.Report(day0.AddDays(58));
+                Check("history: charted as the rise over idle at the usual power (80-90 W)",
+                    () => months.CpuMethod is { Method: "power", From: 80, To: 90 } && months.Months[^3].Cpu is null && months.Months[^2].Cpu is > 17.9 and < 18.1, 0);
                 history.Clear();
                 Check("history: deleted, nothing left", () => history.Report(day0).Days == 0, 0);
+
+                // No power reading (the CPU without administrator mode): by load, the temperature itself.
+                var byLoad = new TemperatureHistory(keep: false);
+                for (int d = 0; d < 20; d++)
+                {
+                    for (int i = 0; i < 100; i++)
+                        byLoad.Add(new SystemSnapshot { CpuTemp = d < 14 ? 45 : 56, CpuLoad = 15 }, day0.Date.AddDays(d).AddMinutes(i * 11));
+                }
+                HistoryReport load = byLoad.Report(day0.AddDays(20));
+                Check("history: no power reading, followed by load", () => load.CpuMethod is { Method: "load", From: 10 } && load.Cpu is { Degrees: > 10.9 and < 11.1, PerWattNow: null }, 0);
             }
             seen.Clear();
             link.Plugged = false;

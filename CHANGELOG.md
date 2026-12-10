@@ -4,6 +4,20 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Changed
+- "Hotter than normal" no longer mistakes a warm room for dust. It now compares how many degrees a part rises over
+  its own idle that day for each watt it draws over idle power: its thermal resistance. A summer afternoon lifts idle
+  and load alike, and a heavier game draws more watts, and both cancel out. The warning gives the degrees per watt
+  before and now, and how much faster the fan turns at the same power. Where the power can't be read (the CPU
+  without administrator mode), it compares at the same load, as before. The history starts over once, since it is
+  kept in a new shape.
+
+### Fixed
+- On a monitor without a taskbar, an app maximized there covers the whole monitor, and Vigil took it for a game: the
+  screen switched to the game view and back each time such a window came to the front, and a long stretch of work
+  could even end with a "game" summary. A maximized window with its title bar no longer counts; borderless games,
+  exclusive full-screen games and full-screen videos still do.
+
 ## [0.5.1] - 2026-12-09
 
 ### Fixed

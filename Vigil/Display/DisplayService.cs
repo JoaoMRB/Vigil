@@ -77,6 +77,8 @@ public sealed class DisplayService : IDisposable
     private long _summaryUntil;
     /// <summary>The sensors the summary reads, whatever the system design shows.</summary>
     private const SensorNeeds SummaryNeeds = SensorNeeds.Cpu | SensorNeeds.Gpu | SensorNeeds.Memory;
+    /// <summary>The temperature history learns from the CPU and the GPU (temperature, load, power) whenever the sensors run.</summary>
+    private const SensorNeeds HistoryNeeds = SensorNeeds.Cpu | SensorNeeds.Gpu;
 
     /// <param name="newLink">The display to drive. The real one over USB unless given (the simulator passes its own).</param>
     /// <param name="fullScreen">Whether a game fills the PC's screen. Windows is asked unless given (the simulator pretends).</param>
@@ -462,7 +464,7 @@ public sealed class DisplayService : IDisposable
     private void ConfigureSensors()
     {
         bool summing = _inGame && _settings.GameSummary.On;
-        Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles) | (summing ? SummaryNeeds : SensorNeeds.None);
+        Sensors.Needs = SystemDesigns.Needs(_settings.SystemDesign, _settings.CustomTiles) | (summing ? SummaryNeeds : SensorNeeds.None) | HistoryNeeds;
         UpdateSensorPause();
         Sensors.SetEnabled(_settings.Views.Contains("system") || _settings.GameView == "system" || summing);
     }

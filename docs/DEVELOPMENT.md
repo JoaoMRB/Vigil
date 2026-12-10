@@ -69,6 +69,9 @@ always with made-up numbers), `--capture mic,muted,cam` with `--corner top-left`
 warning, and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
 instead of this PC's, and `--sample-names "CPU,GPU"` names their CPU and GPU.
 
+**`--game-check report.txt [--seconds 10]`** writes, once a second, whether the window in front counts as a game
+filling the screen, to try the detection with a game, a video or a maximized app.
+
 **`--simulate`** opens a pretend display, with buttons to pull the cable, stall the link, refuse connections, lock
 the PC, put it to sleep and start a full-screen game (one of 10 seconds or more gets its summary after it).
 **`--simulate-test`** runs those cases by itself in about 45 seconds, along with checks of the night dimming, the

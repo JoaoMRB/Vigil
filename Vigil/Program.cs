@@ -44,6 +44,22 @@ internal static class Program
         if (simulateTest >= 0 && simulateTest + 1 < args.Length) return Simulator.Test(args[simulateTest + 1]);
         if (args.Contains("--simulate")) return Simulator.Run();
 
+        // Vigil.exe --game-check report.txt [--seconds 10] : write, once a second, whether a game counts as filling the
+        // screen now (what the game view and the summary follow), to try it with a game, a video or a maximized app.
+        int gameCheck = Array.IndexOf(args, "--game-check");
+        if (gameCheck >= 0 && gameCheck + 1 < args.Length)
+        {
+            int seconds = int.TryParse(Option(args, "--seconds"), out int s) ? Math.Clamp(s, 1, 600) : 10;
+            var lines = new List<string>();
+            for (int i = 0; i < seconds; i++)
+            {
+                lines.Add($"{DateTime.Now:HH:mm:ss} {(GameDetector.FullScreenAppRunning() ? "full screen" : "not full screen")}");
+                Thread.Sleep(1000);
+            }
+            File.WriteAllLines(args[gameCheck + 1], lines);
+            return 0;
+        }
+
         // Vigil.exe --readme-images docs/images [--window shot.png] [--photo desk.png] : draw the README's pictures.
         int readme = Array.IndexOf(args, "--readme-images");
         if (readme >= 0 && readme + 1 < args.Length) return ReadmeImages.Run(args[readme + 1], Option(args, "--window"), Option(args, "--photo"));
