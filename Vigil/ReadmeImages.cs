@@ -29,7 +29,8 @@ public static class ReadmeImages
             new WeatherNow(21, "sunny", "Lisbon"),
             WorldClocks.Rows(WorldClocks.Defaults, now, settings.Use24h),
             NowPlaying.Sample with { UpdatedAt = now },
-            GameSummary.Sample);
+            GameSummary.Sample,
+            Drives: DriveSamples.Make(4));
 
         using var renderer = new ScreenRenderer();
         void Draw(string name, ScreenView view, string design = SystemDesigns.DefaultId, string orientation = Orientations.Default)
@@ -46,6 +47,7 @@ public static class ReadmeImages
         Draw("view-world", ScreenView.World);
         Draw("view-music", ScreenView.Music);
         Draw("view-summary", ScreenView.GameSummary);
+        Draw("view-drives", ScreenView.Drives);
         foreach (DesignInfo design in SystemDesigns.Catalog) Draw($"system-{design.Id}", ScreenView.System, design.Id);
         Draw("portrait-clock", ScreenView.Clock, orientation: "portrait-right");
         Draw("portrait-dashboard", ScreenView.System, "dashboard", "portrait-right");

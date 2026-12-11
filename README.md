@@ -54,6 +54,8 @@ and you can turn off either one. It waits in the tray and stays out of the way.
 | <img src="docs/images/view-clock.webp" alt="Clock view: the date over a large time, with a line that fills with the seconds" width="260"> | <img src="docs/images/view-weather.webp" alt="Weather view: a sun icon, 21 degrees, clear sky in Lisbon, and the quote of the day" width="260"> | <img src="docs/images/view-world.webp" alt="World clocks view: New York, London and Tokyo with their UTC offsets and times" width="260"> |
 | **Now playing** | **System** | **After a game** |
 | <img src="docs/images/view-music.webp" alt="Now playing view: the album cover, the title, the artist, the album and a progress bar" width="260"> | <img src="docs/images/system-dashboard.webp" alt="System view, Dashboard design: cards for the CPU, GPU, network, volume, time, memory and disk" width="260"> | <img src="docs/images/view-summary.webp" alt="The summary after a game: game over, 2:13 hours, then the highest CPU and GPU temperatures, the average GPU load and the time in alert" width="260"> |
+| **Drives** | | |
+| <img src="docs/images/view-drives.webp" alt="Drives view: four drives in a grid, each with how full it is, its life or health and its state; a worn hard disk first, outlined in the alert colour" width="260"> | | |
 
 ### System designs
 

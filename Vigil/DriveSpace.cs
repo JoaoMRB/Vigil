@@ -125,9 +125,9 @@ public static class DriveSamples
         DriveCard[] typical =
         [
             new("Samsung SSD 990 PRO 2TB", "nvme", "C:", 812_000_000_000, 1_999_000_000_000, DriveState.Good, 96, false, 41, false),
-            new("ST1000DM003-1CH162", "hdd", "E:", 807_000_000_000, 1_000_000_000_000, DriveState.Caution, 46, true, 33, false),
-            new("CT1000P3SSD8", "nvme", "D:", 252_000_000_000, 1_000_000_000_000, DriveState.Good, 82, false, 36, false),
-            new("WDC WD10EFRX-68FYTN0", "hdd", "F:", 72_000_000_000, 1_000_000_000_000, DriveState.Good, 100, true, null, true)
+            new("Seagate IronWolf 4TB", "hdd", "E:", 3_228_000_000_000, 4_000_000_000_000, DriveState.Caution, 46, true, 33, false),
+            new("Crucial P5 Plus 1TB", "nvme", "D:", 252_000_000_000, 1_000_000_000_000, DriveState.Good, 82, false, 36, false),
+            new("WD Blue 2TB", "hdd", "F:", 144_000_000_000, 2_000_000_000_000, DriveState.Good, 100, true, null, true)
         ];
         return Enumerable.Range(0, count)
             .Select(i => i < typical.Length ? typical[i]

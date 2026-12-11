@@ -4,6 +4,8 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-11
+
 ### Added
 - Drive health, in the *Health* tab: every drive with its state (good, caution, bad), judged from its own SMART
   data with the same rules as LibreHardwareHub, an SSD's life left (a hard disk's health, estimated from its
