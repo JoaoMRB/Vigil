@@ -5,14 +5,53 @@ namespace Vigil;
 /// <summary>
 /// Whether a game (or any app) fills the screen right now. Windows says so outright for exclusive full-screen
 /// Direct3D; borderless games and full-screen videos only show as "busy", so the window in front is checked as
-/// well: it has to cover its whole monitor, and be neither the desktop nor an app maximized with its title bar.
+/// well: it has to cover its whole monitor, and be neither the desktop nor an app maximized with its title bar. Once seen,
+/// the game stays one while its window is open and fills its monitor, even when the other monitor has the focus.
 /// </summary>
 public static class GameDetector
 {
+    /// <summary>The game's window, once seen in front: it stays a game while it is open and fills its monitor.</summary>
+    private static IntPtr _game;
+
     public static bool FullScreenAppRunning()
     {
-        if (SHQueryUserNotificationState(out int state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN) return true;
-        return ForegroundCoversMonitor();
+        if (SHQueryUserNotificationState(out int state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN)
+        {
+            _game = GetForegroundWindow();
+            return true;
+        }
+        if (ForegroundCoversMonitor())
+        {
+            _game = GetForegroundWindow();
+            return true;
+        }
+        // With two monitors the game is not always in front: a click on the other one (a chat, a browser) does not end
+        // it while its window is still open, not minimized, and filling its monitor.
+        if (_game != IntPtr.Zero && IsWindow(_game) && IsWindowVisible(_game) && !IsIconic(_game) && CoversMonitor(_game)) return true;
+        _game = IntPtr.Zero;
+        return false;
+    }
+
+    /// <summary>For --game-check: the window in front, as the detector sees it.</summary>
+    public static string DescribeForeground()
+    {
+        IntPtr window = GetForegroundWindow();
+        if (window == IntPtr.Zero) return "no window in front";
+        var className = new char[64];
+        int length = GetClassName(window, className, className.Length);
+        GetWindowThreadProcessId(window, out uint processId);
+        string process;
+        try { using var p = System.Diagnostics.Process.GetProcessById((int)processId); process = p.ProcessName; }
+        catch (Exception) { process = processId.ToString(); }
+        long style = GetWindowLongPtr(window, GWL_STYLE).ToInt64();
+        GetWindowRect(window, out Rect rect);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        IntPtr monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
+        string screen = monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info)
+            ? $"{info.Monitor.Left},{info.Monitor.Top} {info.Monitor.Right - info.Monitor.Left}x{info.Monitor.Bottom - info.Monitor.Top}" : "?";
+        SHQueryUserNotificationState(out int state);
+        return $"{process} [{new string(className, 0, Math.Max(0, length))}] maximized {IsZoomed(window)}, title bar {(style & WS_CAPTION) == WS_CAPTION}, " +
+               $"window {rect.Left},{rect.Top} {rect.Right - rect.Left}x{rect.Bottom - rect.Top}, monitor {screen}, notification state {state}";
     }
 
     private static bool ForegroundCoversMonitor()
@@ -33,6 +72,11 @@ public static class GameDetector
         GetWindowThreadProcessId(window, out uint processId);
         if (processId == Environment.ProcessId) return false;
 
+        return CoversMonitor(window);
+    }
+
+    private static bool CoversMonitor(IntPtr window)
+    {
         if (!GetWindowRect(window, out Rect rect)) return false;
         IntPtr monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
@@ -73,6 +117,14 @@ public static class GameDetector
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
