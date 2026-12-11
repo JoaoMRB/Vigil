@@ -53,6 +53,9 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   screen switched to the game view and back each time such a window came to the front, and a long stretch of work
   could even end with a "game" summary. A maximized window with its title bar no longer counts; borderless games,
   exclusive full-screen games and full-screen videos still do.
+- With two monitors, using the other one during a game (a chat, a browser) no longer ends the game after five
+  seconds: it goes on while the game's window is open, not minimized and filling its monitor, so the summary covers
+  the whole game instead of its last piece. *--game-check* now describes the window in front.
 
 ## [0.5.1] - 2026-12-09
 

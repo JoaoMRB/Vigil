@@ -53,7 +53,7 @@ internal static class Program
             var lines = new List<string>();
             for (int i = 0; i < seconds; i++)
             {
-                lines.Add($"{DateTime.Now:HH:mm:ss} {(GameDetector.FullScreenAppRunning() ? "full screen" : "not full screen")}");
+                lines.Add($"{DateTime.Now:HH:mm:ss} {(GameDetector.FullScreenAppRunning() ? "full screen" : "not full screen")}  {GameDetector.DescribeForeground()}");
                 Thread.Sleep(1000);
             }
             File.WriteAllLines(args[gameCheck + 1], lines);
