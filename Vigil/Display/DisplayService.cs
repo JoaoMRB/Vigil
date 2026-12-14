@@ -418,7 +418,8 @@ public sealed class DisplayService : IDisposable
             _gameChangeSince = -1;
             return;
         }
-        bool full = _fullScreen();
+        // Nobody plays at the lock screen, which fills the monitor like a borderless game: a lock ends the game.
+        bool full = !_locked && _fullScreen();
         if (full == _inGame)
         {
             _gameChangeSince = -1;
@@ -662,6 +663,8 @@ public sealed class DisplayService : IDisposable
             }
             if (!screenOn)
             {
+                // Off while locked: the game still ends with the lock, not when the PC is unlocked.
+                if (_locked) UpdateGaming();
                 WaitHandle.WaitAny([cancel.WaitHandle, _wake], 1000);
                 continue;
             }

@@ -6,7 +6,8 @@ namespace Vigil;
 /// Whether a game (or any app) fills the screen right now. Windows says so outright for exclusive full-screen
 /// Direct3D; borderless games and full-screen videos only show as "busy", so the window in front is checked as
 /// well: it has to cover its whole monitor, and be neither the desktop nor an app maximized with its title bar. Once seen,
-/// the game stays one while its window is open and fills its monitor, even when the other monitor has the focus.
+/// the game stays one while its window is open, drawn (not cloaked) and fills its monitor, even when the other
+/// monitor has the focus. The lock screen fills the monitor too: <see cref="Display.DisplayService"/> sees no game while locked.
 /// </summary>
 public static class GameDetector
 {
@@ -77,6 +78,8 @@ public static class GameDetector
 
     private static bool CoversMonitor(IntPtr window)
     {
+        // A cloaked window is open and "visible" but not drawn: the lock screen once unlocked, a suspended store app.
+        if (DwmGetWindowAttribute(window, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return false;
         if (!GetWindowRect(window, out Rect rect)) return false;
         IntPtr monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONULL);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
@@ -89,6 +92,7 @@ public static class GameDetector
     private const int GWL_STYLE = -16;
     private const long WS_CAPTION = 0x00C00000;
     private const uint MONITOR_DEFAULTTONULL = 0;
+    private const int DWMWA_CLOAKED = 14;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect
@@ -107,6 +111,9 @@ public static class GameDetector
 
     [DllImport("shell32.dll")]
     private static extern int SHQueryUserNotificationState(out int state);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();

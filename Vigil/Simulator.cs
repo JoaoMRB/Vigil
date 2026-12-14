@@ -194,6 +194,13 @@ public static class Simulator
             Check("game over: the usual view after the hold", () => !display.Gaming && Showing() == ScreenView.Clock, 3000);
             link.GameFullScreen = true;
             Check("game again", () => display.Gaming, 3000);
+            // The lock screen fills the monitor like a borderless game: locked, there is no game.
+            display.SetLocked(true);
+            Check("PC locked: the game is over", () => !display.Gaming, 3000);
+            Thread.Sleep(1500); // past the hold, still full screen
+            Check("locked, the screen still full: no game", () => !display.Gaming, 0);
+            display.SetLocked(false);
+            Check("unlocked, the game still full screen: a game again", () => display.Gaming, 3000);
             settings.GameView = "off";
             display.ApplySettings();
             Check("games set to the usual views: at once", () => !display.Gaming, 1500);
