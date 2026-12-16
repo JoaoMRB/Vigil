@@ -146,6 +146,32 @@
             <p class="field-desc" id="summary-minutes-desc" data-i18n="games.minutesDesc">A quick look at a video gets no summary.</p>
           </div>
         </div>
+        <div class="field">
+          <span class="field-label" id="game-apps-label" data-i18n="games.apps">Apps seen as games</span>
+          <p class="field-desc" id="game-apps-desc" data-i18n="games.appsDesc">Switch off an app that is not a game, such as a video player: it no longer changes the screen or gets a summary.</p>
+          <ul class="game-apps" id="game-apps" aria-labelledby="game-apps-label" aria-describedby="game-apps-desc"></ul>
+          <p class="hint" id="game-apps-empty" data-i18n="games.appsEmpty">None yet. An app shows here once it has filled the screen for a few seconds.</p>
+        </div>
+      </section>
+
+      <section class="card" data-tab="screen" aria-labelledby="busy-title">
+        <header class="card-head">
+          <h2 id="busy-title" data-i18n="busy.title">When the PC is busy</h2>
+          <p data-i18n="busy.desc">Which apps keep the PC busy in the background, on the screen while they do. Everything stays on this PC.</p>
+        </header>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" id="busy-on-label" data-i18n="busy.on">Show what keeps the PC busy</span>
+            <span class="row-desc" id="busy-on-desc" data-i18n="busy.onDesc">When apps in the background use over 15% of the CPU for 20 seconds, it comes up at once, then takes its turn among the views. Never during a game or a full-screen video.</span>
+          </span>
+          <button class="switch" id="busy-on" role="switch" aria-labelledby="busy-on-label" aria-describedby="busy-on-desc" aria-controls="busy-options"></button>
+        </div>
+        <div class="field" id="busy-options">
+          <span class="field-label" id="busy-apps-label" data-i18n="busy.apps">Apps seen keeping the PC busy</span>
+          <p class="field-desc" id="busy-apps-desc" data-i18n="busy.appsDesc">Switch off an app that works in the background on purpose, such as a backup or a media server: it no longer counts.</p>
+          <ul class="game-apps" id="busy-apps" aria-labelledby="busy-apps-label" aria-describedby="busy-apps-desc"></ul>
+          <p class="hint" id="busy-apps-empty" data-i18n="busy.appsEmpty">None yet. An app shows here once it has kept the PC busy.</p>
+        </div>
       </section>
 
       <section class="card" data-tab="screen" aria-labelledby="capture-title">
@@ -337,6 +363,24 @@
             <span class="row-desc" id="history-size"></span>
           </span>
           <button class="button" type="button" id="history-clear" data-i18n="history.clearButton">Delete</button>
+        </div>
+      </section>
+
+      <section class="card" id="busy-history-card" data-tab="health" aria-labelledby="busy-history-title">
+        <header class="card-head">
+          <h2 id="busy-history-title" data-i18n="busy.historyTitle">What kept the PC busy</h2>
+          <p data-i18n="busy.historyDesc">When apps in the background kept the PC busy, and which, also while you were away or playing. It stays on this PC.</p>
+        </header>
+        <div class="field">
+          <p class="history-status" id="busy-history-status" role="status"></p>
+          <ul class="busy-history" id="busy-history"></ul>
+          <button class="button busy-more" type="button" id="busy-more" hidden></button>
+        </div>
+        <div class="row">
+          <span class="row-text">
+            <span class="row-title" data-i18n="busy.clear">Delete this history</span>
+          </span>
+          <button class="button" type="button" id="busy-clear" data-i18n="history.clearButton">Delete</button>
         </div>
       </section>
 

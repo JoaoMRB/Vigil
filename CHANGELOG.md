@@ -4,6 +4,34 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Added
+- *Apps seen as games*, in the *Games* card: every app that has filled the screen as a game, by its name, with when it
+  last did. A streaming app, a video player or anything else that is no game can be switched off there: it no longer
+  changes the screen nor gets a summary, and Vigil keeps following a real game on the other monitor while it plays.
+  Switched off in the middle of a "game", that ends at once, without a summary, and the last game's summary goes too
+  when it was that app's. The summary in the window now names the app it was of. *--game-check* says which app fills
+  the screen, and whether it is marked as no game.
+- *What keeps the PC busy*: when apps in the background keep the CPU busy (over 15% for 20 seconds), the screen shows
+  which, up to three with their share of the CPU and a bar, the whole CPU and how long it has lasted. Windows' own
+  work goes by plain names (*Windows antivirus*, *Windows Update*, *Search indexing*...), a svchost by the service it
+  runs, any other app by its own name, also a service Vigil can't open without administrator mode. It comes up at
+  once, then takes its turn among the views while it lasts, in the system design's colours. The app in front doesn't
+  count, nor apps switched off in the *Screen* tab. Never on the screen during a game or a full-screen video, nor
+  while locked; what weighed then still goes into the new *What kept the PC busy* history in the *Health* tab, with
+  the game's name. On by default; nothing leaves the PC. It costs one reading of the whole CPU every 2 seconds, and
+  a list of the processes only while it is busy. *--busy-check* writes what it sees, to try it.
+
+### Changed
+- The summary after a game and the *Drives* view take the system design's colours, as the *System* view does: the
+  title and the bars in the design's accent (your own colour when you chose one), names and numbers in solid text.
+  Before, they kept the theme's own accent and the clock's gradient, gold and fading greys on Obsidian Platinum next
+  to a design set to white.
+
+### Fixed
+- The lock screen is no longer taken for a game. It fills the monitor like a borderless game, and its window stays
+  open, hidden, after unlocking, so a PC left locked could end with a summary of hours of a "game" nobody played.
+  Locking the PC now ends a game, and a window Windows keeps hidden (cloaked) never counts as one.
+
 ## [0.5.2] - 2026-12-11
 
 ### Added

@@ -36,7 +36,12 @@ public static class Diagnostics
             $" · PawnIO {(CpuTemperature.PawnIOInstalled() ? "installed" : "not installed")}" +
             $" · approximate {(settings.ApproxCpuTemp ? "on" : "off")}");
         text.AppendLine($"Check for updates: {(settings.CheckUpdates ? "on" : "off")}");
-        text.AppendLine($"During games: {settings.GameView} · game now: {(display.Gaming ? "yes" : "no")}");
+        text.AppendLine($"During games: {settings.GameView} · game now: {display.CurrentGame?.Id ?? "none"}" +
+            $" · not games: {(settings.NotGames.Count == 0 ? "none" : string.Join(", ", settings.NotGames))}");
+        text.AppendLine($"When busy: {(settings.Busy.On ? "on" : "off")}" +
+            $" · now: {(display.Busy.Current is { } busy ? string.Join(", ", busy.Apps.Select(a => $"{a.Id} {a.Share:P0}")) : "calm")}" +
+            $" · in the history: {display.Busy.History.Count}" +
+            $" · left out: {(settings.Busy.Ignore.Count == 0 ? "none" : string.Join(", ", settings.Busy.Ignore))}");
         text.AppendLine(settings.NightDim
             ? $"Night: {settings.NightStart} to {settings.NightEnd} at {settings.NightBrightness} · now {(settings.IsNight(DateTime.Now) ? "night" : "day")}"
             : "Night: off");

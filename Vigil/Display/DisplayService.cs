@@ -62,12 +62,16 @@ public sealed class DisplayService : IDisposable
     /// <summary>Set by the loop once the screen is off and the port closed, so the PC can go to sleep.</summary>
     private readonly ManualResetEventSlim _readyToSleep = new(true);
 
-    private readonly Func<bool> _fullScreen;
+    private readonly Func<FullScreenState> _fullScreen;
+    /// <summary>What filled the PC's screen at the last look, game or not; nothing while locked.</summary>
+    private volatile FullScreenState _screen = FullScreenState.None;
     /// <summary>
     /// A game fills the PC's screen, held as <see cref="GameHoldMs"/> says. Followed while the screen changes for
     /// games or sums them up afterwards; <see cref="Gaming"/> is whether the screen changes now.
     /// </summary>
     private volatile bool _inGame;
+    /// <summary>The app filling the screen during the game.</summary>
+    private volatile GameApp? _gameApp;
     /// <summary>When the full-screen state started to differ from <see cref="_inGame"/> (Environment.TickCount64), or -1.</summary>
     private long _gameChangeSince = -1;
     /// <summary>The game being summed up. Only the display thread touches it.</summary>
@@ -81,12 +85,14 @@ public sealed class DisplayService : IDisposable
     private const SensorNeeds HistoryNeeds = SensorNeeds.Cpu | SensorNeeds.Gpu;
 
     /// <param name="newLink">The display to drive. The real one over USB unless given (the simulator passes its own).</param>
-    /// <param name="fullScreen">Whether a game fills the PC's screen. Windows is asked unless given (the simulator pretends).</param>
-    public DisplayService(Settings settings, Func<IDisplayLink>? newLink = null, Func<bool>? fullScreen = null)
+    /// <param name="fullScreen">What fills the PC's screen. Windows is asked unless given (the simulator pretends).</param>
+    /// <param name="busy">What keeps the PC busy. Windows' CPU unless given (the simulator pretends).</param>
+    public DisplayService(Settings settings, Func<IDisplayLink>? newLink = null, Func<FullScreenState>? fullScreen = null, BusyWatch? busy = null)
     {
         _settings = settings;
         _newLink = newLink ?? (() => new DisplayLink());
-        _fullScreen = fullScreen ?? GameDetector.FullScreenAppRunning;
+        _fullScreen = fullScreen ?? (() => GameDetector.Check(IsGame));
+        _busy = busy;
         ConfigureSources();
         _thread = new Thread(Run) { IsBackground = true, Name = "Display" };
         // Every reading the sensors take goes into the history, whatever asked for it.
@@ -116,6 +122,20 @@ public sealed class DisplayService : IDisposable
 
     private DriveHealth? _drives;
 
+    /// <summary>What keeps the PC busy in the background, and what kept it busy (the Health tab's history).</summary>
+    public BusyWatch Busy => LazyInitializer.EnsureInitialized(ref _busy, () => new BusyWatch(new WindowsBusyProbe(), KeepFiles));
+
+    private BusyWatch? _busy;
+
+    /// <summary>How often the CPU is read for <see cref="Busy"/>: a whole-CPU reading, and only once that is busy, the apps'.</summary>
+    public int BusySampleMs { get; init; } = 2000;
+
+    private long _nextBusySample;
+    private bool _busyWasOn;
+    /// <summary>The start of what keeps the PC busy that last came up on the screen at once; its first turn ends at <see cref="_busyTurnUntil"/>.</summary>
+    private DateTime? _busyShown;
+    private long _busyTurnUntil;
+
     /// <summary>The weather. Only fetched while the weather view is on and a city is chosen.</summary>
     public WeatherService Weather { get; } = new();
 
@@ -140,6 +160,20 @@ public sealed class DisplayService : IDisposable
     /// <see cref="Settings.GameView"/>. It goes back to the usual views once the game has been out of full screen as long.
     /// </summary>
     public bool Gaming => _inGame && _settings.GameView != "off";
+
+    /// <summary>The app filling the screen as a game now (held as <see cref="GameHoldMs"/> says), whatever the screen shows for it.</summary>
+    public GameApp? CurrentGame => _inGame ? _gameApp : null;
+
+    /// <summary>Whether an app counts as a game, by <see cref="GameApp.Id"/>: not when the user said it is none.</summary>
+    public bool IsGame(string id) => !_settings.NotGames.Contains(id);
+
+    /// <summary>The apps seen filling the screen as games, for the window's list.</summary>
+    public GameApps GameApps => LazyInitializer.EnsureInitialized(ref _gameApps, () => new GameApps(KeepFiles, IsGame));
+
+    private GameApps? _gameApps;
+
+    /// <summary>Raised on the display thread when a game starts or ends, or another app takes its place.</summary>
+    public event Action? CurrentGameChanged;
 
     /// <summary>How long a game must be in full screen, or out of it, before the screen follows. Alt+Tab is shorter.</summary>
     public int GameHoldMs { get; init; } = 5000;
@@ -189,8 +223,17 @@ public sealed class DisplayService : IDisposable
     private volatile GameSummary? _lastGame;
     private volatile bool _lastGameRead;
 
-    /// <summary>Raised on the display thread when a game is over and summed up.</summary>
+    /// <summary>Raised when a game is over and summed up (on the display thread), or its summary is let go as no game's.</summary>
     public event Action? LastGameChanged;
+
+    /// <summary>The last game was no game: its summary leaves the screen, the window and its file.</summary>
+    private void ForgetLastGame()
+    {
+        if (ReferenceEquals(_summary, LastGame)) Interlocked.Exchange(ref _summaryUntil, 0);
+        LastGame = null;
+        if (KeepFiles) DataFiles.Delete(LastGameFile);
+        LastGameChanged?.Invoke();
+    }
 
     /// <summary>Puts the last game's summary on the screen again, for its seconds.</summary>
     public void ShowLastGame()
@@ -252,6 +295,8 @@ public sealed class DisplayService : IDisposable
     {
         // A held view that was switched off lets the others take turns again.
         if (HeldView is { } held && !_settings.Views.Contains(ViewId(held))) HeldView = null;
+        // The last game's summary goes with its app, once that is marked as no game.
+        if (LastGame is { App: { } app } && !IsGame(app.Id)) ForgetLastGame();
         ConfigureSources();
         _settingsChanged = true;
     }
@@ -334,6 +379,7 @@ public sealed class DisplayService : IDisposable
         Capture.Dispose();
         _history?.Dispose();
         _drives?.Dispose();
+        _busy?.Dispose();
         _stop.Dispose();
         _wake.Dispose();
         _readyToSleep.Dispose();
@@ -351,18 +397,43 @@ public sealed class DisplayService : IDisposable
             Media.Latest,
             summary,
             s.Capture.Mic || s.Capture.Camera ? Capture.Latest : null,
-            s.Views.Contains("drives") ? DriveCards(now) : null);
+            s.Views.Contains("drives") ? DriveCards(now) : null,
+            BusyToShow());
         Theme theme = Themes.Resolve(s.Theme);
         SystemStyle style = SystemDesigns.Resolve(theme, s.SystemDesign, s.Designs.GetValueOrDefault(s.SystemDesign), s.CustomTiles, s.Alerts.Outline);
         var options = new RenderOptions(theme, ClockFonts.Resolve(s.Font), s.Use24h, CultureInfo.CurrentCulture, _text, style, s.Orientation,
             s.GameSummary.Items, s.Capture.Corner);
-        // A new game comes before the last one's summary; the summary before the usual views.
+        // A new game comes before the last one's summary; the summary before the usual views. What keeps the PC busy
+        // comes up at once for a turn, then takes its turns among them.
         ScreenView view = Gaming
             ? s.GameView == "system" ? ScreenView.System : ScreenView.Clock
             : summary is not null ? ScreenView.GameSummary
+            : BusyFirstTurn(s, data.Busy) ? ScreenView.Busy
             : ViewFor(s, now, data, HeldView);
         return (view, options, data);
     }
+
+    /// <summary>
+    /// What keeps the PC busy has just come up (or could not be shown until now: a game's summary, a film): its first
+    /// turn, at once, of <see cref="Settings.ViewSeconds"/>. A view held in the window stays.
+    /// </summary>
+    private bool BusyFirstTurn(Settings s, BusyNow? busy)
+    {
+        if (busy is null || HeldView is not null) return false;
+        lock (_busyTurnLock)
+        {
+            long tick = Environment.TickCount64;
+            if (_busyShown != busy.Start)
+            {
+                _busyShown = busy.Start;
+                _busyTurnUntil = tick + Math.Max(1, s.ViewSeconds) * 1000L;
+            }
+            return tick < _busyTurnUntil;
+        }
+    }
+
+    /// <summary>The display thread and the window's preview both ask for frames.</summary>
+    private readonly object _busyTurnLock = new();
 
     private IReadOnlyList<DriveVolume> _volumes = [];
     private DateTime _volumesAt;
@@ -407,21 +478,31 @@ public sealed class DisplayService : IDisposable
     /// </summary>
     private void UpdateGaming()
     {
-        if (_settings.GameView == "off" && !_settings.GameSummary.On)
+        bool games = _settings.GameView != "off" || _settings.GameSummary.On;
+        // Nobody plays at the lock screen, which fills the monitor like a borderless game: a lock ends the game. The
+        // busy panel needs to know as well, so a film is never covered, with the games' features off or not.
+        _screen = _locked || !(games || _settings.Busy.On) ? FullScreenState.None : _fullScreen();
+        if (!games)
         {
-            if (_inGame)
-            {
-                _inGame = false;
-                _recorder = null; // switched off mid-game: no summary
-                ConfigureSensors();
-            }
+            if (_inGame) StopGame("switched off"); // mid-game: no summary
             _gameChangeSince = -1;
             return;
         }
-        bool full = _fullScreen();
+        // An app marked as no game while it filled the screen (a video player): over at once, and no summary of it.
+        if (_inGame && _gameApp is { } playing && !IsGame(playing.Id))
+        {
+            StopGame($"{playing.Id} is no game");
+            _gameChangeSince = -1;
+            return;
+        }
+        GameApp? app = _screen.Game;
+        if (app is not null && !IsGame(app.Id)) app = null; // Windows' detector passes them over; a pretend one may not
+        bool full = app is not null;
         if (full == _inGame)
         {
             _gameChangeSince = -1;
+            // Another app took the game's place without leaving the screen (on the other monitor, say).
+            if (app is not null && app.Id != _gameApp?.Id) StartPlaying(app, DateTime.Now);
             return;
         }
         long now = Environment.TickCount64;
@@ -430,17 +511,39 @@ public sealed class DisplayService : IDisposable
         DateTime changedAt = DateTime.Now - TimeSpan.FromMilliseconds(now - _gameChangeSince);
         _inGame = full;
         _gameChangeSince = -1;
-        if (full)
+        if (app is not null)
         {
-            _recorder = _settings.GameSummary.On ? new GameRecorder(changedAt) : null;
+            _recorder = _settings.GameSummary.On ? new GameRecorder(changedAt, app) : null;
             Interlocked.Exchange(ref _summaryUntil, 0); // a new game ends the last one's summary
+            StartPlaying(app, changedAt);
         }
         else
         {
             EndGame(changedAt);
+            _gameApp = null;
+            CurrentGameChanged?.Invoke();
         }
         ConfigureSensors();
-        Log.Info(full ? $"full-screen game: showing {_settings.GameView}" : "full-screen game: over");
+        Log.Info(app is not null ? $"full-screen game ({app.Id}): showing {_settings.GameView}" : "full-screen game: over");
+    }
+
+    /// <summary>The app now filling the screen as a game: kept for the window's list of apps seen as games.</summary>
+    private void StartPlaying(GameApp app, DateTime at)
+    {
+        _gameApp = app;
+        GameApps.Seen(app, at);
+        CurrentGameChanged?.Invoke();
+    }
+
+    /// <summary>The game ends at once, without its summary.</summary>
+    private void StopGame(string why)
+    {
+        _inGame = false;
+        _recorder = null;
+        _gameApp = null;
+        ConfigureSensors();
+        CurrentGameChanged?.Invoke();
+        Log.Info($"full-screen game: over, {why}");
     }
 
     /// <summary>The game is over: its summary goes on the screen, when it was long enough and the sensors saw it.</summary>
@@ -458,6 +561,52 @@ public sealed class DisplayService : IDisposable
         Interlocked.Exchange(ref _summaryUntil, Environment.TickCount64 + options.Seconds * 1000L);
         Log.Info($"full-screen game: summary of {length:h\\:mm\\:ss}, {recorder.Samples} readings");
     }
+
+    /// <summary>
+    /// Reads the CPU for <see cref="Busy"/> every <see cref="BusySampleMs"/>, also while the screen is off or a game
+    /// fills the PC's screen: what weighs then goes into the history, marked with what filled the screen. The game,
+    /// or the app playing full screen, is left out as the app in front is.
+    /// </summary>
+    private void SampleBusy()
+    {
+        BusySettings options = _settings.Busy;
+        if (!options.On)
+        {
+            if (_busyWasOn) Busy.Stop();
+            _busyWasOn = false;
+            return;
+        }
+        _busyWasOn = true;
+        long tick = Environment.TickCount64;
+        if (tick < _nextBusySample) return;
+        // A little early is fine: the loop's ticks are aligned to the seconds, and it should not slip to every third.
+        _nextBusySample = tick + BusySampleMs - Math.Min(250, BusySampleMs / 4);
+
+        FullScreenState screen = _screen;
+        GameApp? game = _inGame ? _gameApp : null;
+        List<string> leaveOut = [.. options.Ignore];
+        if (game is not null) leaveOut.Add(game.Id);
+        if (screen.Filling is { } filling) leaveOut.Add(filling.Id);
+        BusyDuring? during = game is not null ? new BusyDuring(game.Name, true)
+            : screen.Filling is { } app ? new BusyDuring(app.Name, IsGame(app.Id))
+            : null;
+        try
+        {
+            Busy.Sample(DateTime.Now, new BusyContext(leaveOut, during));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // Never worth losing the screen over: try again at the next sample.
+            Log.Warn("busy", e);
+        }
+    }
+
+    /// <summary>
+    /// What keeps the PC busy, when the screen may show it: never while anything fills the PC's screen (a game, a
+    /// film in an app marked as no game) or while it is locked.
+    /// </summary>
+    private BusyNow? BusyToShow() =>
+        _settings.Busy.On && !_locked && !_inGame && _screen.Filling is null && _screen.Game is null ? Busy.Current : null;
 
     /// <summary>
     /// The views take turns, each for <see cref="Settings.ViewSeconds"/>. A view with nothing to show yet (no
@@ -499,6 +648,8 @@ public sealed class DisplayService : IDisposable
                 case "drives" when data.Drives is { Count: > 0 }: ready.Add(ScreenView.Drives); break;
             }
         }
+        // Not a view to choose: it takes its turns while the PC is busy, after the others.
+        if (data.Busy is not null) ready.Add(ScreenView.Busy);
         return ready;
     }
 
@@ -662,11 +813,16 @@ public sealed class DisplayService : IDisposable
             }
             if (!screenOn)
             {
+                // Off while locked: the game still ends with the lock, not when the PC is unlocked. What keeps the PC
+                // busy meanwhile (at night, say) still goes into the history.
+                if (_locked) UpdateGaming();
+                SampleBusy();
                 WaitHandle.WaitAny([cancel.WaitHandle, _wake], 1000);
                 continue;
             }
 
             UpdateGaming();
+            SampleBusy();
             DateTime now = DateTime.Now;
             _recorder?.Add(Sensors.Latest, now);
             // The lowest of what applies: the user's brightness, the night's, and the locked screen's.

@@ -5,8 +5,9 @@ namespace Vigil.Render;
 
 /// <summary>
 /// The summary after a game: what it is, how long the game lasted in big numbers, then up to four readings the user
-/// picked (the highest temperatures, the average loads...), and when it ran. A temperature that reached its limit,
-/// and any time spent in alert, take the design's alert colour.
+/// picked (the highest temperatures, the average loads...), and when it ran. In the system design's colours, as its
+/// readings are: the title and the unit in the design's accent, the numbers in solid text, never the clock's
+/// gradient. A temperature that reached its limit, and any time spent in alert, take the design's alert colour.
 /// </summary>
 public sealed partial class ScreenRenderer
 {
@@ -21,12 +22,13 @@ public sealed partial class ScreenRenderer
 
         // Without readings to show, the length sits lower, in the middle.
         float shift = items.Count == 0 ? (Portrait ? 70 : 40) : 0;
-        paint.Color = theme.Accent;
+        paint.Color = o.System.Accent;
         DrawCentredText(o.Text.GameSummaryTitle.ToUpper(o.Culture), cx, (Portrait ? 76 : 60) + shift, titleFont, paint, 3);
 
         (string length, string unit) = LengthParts(game.Length, o.Text);
         float lengthBaseline = (Portrait ? 166 : 132) + shift;
-        DrawTimeWithSuffix(theme, o.Font, length, unit, cx, lengthBaseline, Portrait ? 250 : 320, Portrait ? 80 : 72, 20);
+        DrawTimeWithSuffix(theme, o.Font, length, unit, cx, lengthBaseline, Portrait ? 250 : 320, Portrait ? 80 : 72, 20,
+            digits: [StrongText(theme)], suffixColor: o.System.Accent);
 
         paint.Color = theme.Muted.WithAlpha(64);
         _canvas.DrawRect(cx - 30, lengthBaseline + 26, 60, 1, paint);
@@ -64,7 +66,7 @@ public sealed partial class ScreenRenderer
         using var valueFont = new SKFont(Typeface(o.Font.File), 34);
         while (valueFont.Size > 12 && ClockTextWidth(o.Font, valueFont, value) > maxWidth) valueFont.Size -= 2;
         float width = ClockTextWidth(o.Font, valueFont, value);
-        FillClockText(o.Font, hot ? [o.System.Alert] : theme.Primary, value, cx - width / 2, baseline, valueFont, paint);
+        FillClockText(o.Font, [hot ? o.System.Alert : StrongText(theme)], value, cx - width / 2, baseline, valueFont, paint);
 
         using var labelFont = new SKFont(Typeface("inter-latin-500-normal.ttf"), 11);
         paint.Color = hot ? o.System.Alert : theme.Muted;

@@ -258,6 +258,18 @@
       "VRAM_MAX": "MAX. VRAM",
       "ALERT_TIME": "IM ALARM"
     },
+    "BUSY": {
+      "TITLE": "AUSGELASTET",
+      "SINCE": "seit {time}",
+      "APP": {
+        "ANTIVIRUS": "Windows-Virenschutz",
+        "UPDATE": "Windows Update",
+        "SEARCH": "Suchindizierung",
+        "TELEMETRY": "Windows-Telemetrie",
+        "SYSTEM": "Windows (System)",
+        "MEMORY": "Speicherkomprimierung"
+      }
+    },
     "DRIVES": {
       "TITLE": "LAUFWERKE",
       "DISK": "Laufwerk {n}",

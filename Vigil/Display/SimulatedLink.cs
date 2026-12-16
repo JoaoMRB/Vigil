@@ -48,6 +48,12 @@ public sealed class SimulatedLink : IDisplayLink
     /// <summary>Not the display but the pretend PC: a game fills its screen.</summary>
     public bool GameFullScreen { get; set; }
 
+    /// <summary>The app that fills the pretend PC's screen while <see cref="GameFullScreen"/>.</summary>
+    public GameApp Game { get; set; } = new("simulated-game", "Simulated game");
+
+    /// <summary>What the pretend PC's game detector sees.</summary>
+    public FullScreenState FullScreen() => GameFullScreen ? new FullScreenState(Game, Game) : FullScreenState.None;
+
     public string Model => _open ? "Simulated 3.5" : "";
     public string PortName => _open ? SimulatedPort : "";
 
