@@ -12,6 +12,12 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
   when it was that app's. The summary in the window now names the app it was of. *--game-check* says which app fills
   the screen, and whether it is marked as no game.
 
+### Changed
+- The summary after a game and the *Drives* view take the system design's colours, as the *System* view does: the
+  title and the bars in the design's accent (your own colour when you chose one), names and numbers in solid text.
+  Before, they kept the theme's own accent and the clock's gradient, gold and fading greys on Obsidian Platinum next
+  to a design set to white.
+
 ### Fixed
 - The lock screen is no longer taken for a game. It fills the monitor like a borderless game, and its window stays
   open, hidden, after unlocking, so a PC left locked could end with a summary of hours of a "game" nobody played.

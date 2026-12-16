@@ -30,7 +30,8 @@ public sealed partial class ScreenRenderer
     /// <summary>
     /// Every drive: its name and letters, how full its volumes are, its life (an SSD's own figure, a hard disk's
     /// estimated health) and its state, the alert colour when it is not good. Laid out for how many there are
-    /// (<see cref="DrivesLayout"/>); with more than fit, pages take turns.
+    /// (<see cref="DrivesLayout"/>); with more than fit, pages take turns. In the system design's colours, as the
+    /// System view: the title, the bars and a good state in the design's accent, never the theme's own.
     /// </summary>
     private void DrawDrives(DateTime now, IReadOnlyList<DriveCard> drives, RenderOptions options)
     {
@@ -41,7 +42,7 @@ public sealed partial class ScreenRenderer
         IReadOnlyList<DriveCard> page = DrivesLayout.Page(drives, layout, now);
         int pages = (drives.Count + layout.PerPage - 1) / layout.PerPage;
 
-        paint.Color = theme.Accent;
+        paint.Color = options.System.Accent;
         string title = options.Text.DrivesTitle.ToUpper(options.Culture);
         if (pages > 1)
         {
@@ -117,7 +118,7 @@ public sealed partial class ScreenRenderer
             _canvas.DrawText("%", area.Left + bigFont.MeasureText(number), baseline, SKTextAlign.Left, unitFont, paint);
             paint.Color = theme.Muted;
             _canvas.DrawText(FreeText(drive, options), area.Right, baseline, SKTextAlign.Right, smallFont, paint);
-            DrawDriveBar(area.Left, baseline + 18, area.Width, 6, used, theme.Accent, theme);
+            DrawDriveBar(area.Left, baseline + 18, area.Width, 6, used, options.System.Accent, theme);
         }
 
         // The life (or health) as a figure, its bar in the state's colour; or that the disk rests.
@@ -164,7 +165,7 @@ public sealed partial class ScreenRenderer
             // The letters only when they fit whole: "D…" says nothing.
             if (smallFont.MeasureText(drive.Letters) <= box.Right - pad - after)
                 _canvas.DrawText(drive.Letters, after, figure, SKTextAlign.Left, smallFont, paint);
-            DrawDriveBar(x, figure + 8, inner, 4, used, theme.Accent, theme);
+            DrawDriveBar(x, figure + 8, inner, 4, used, options.System.Accent, theme);
         }
 
         // Under the bar: the life and the temperature on the left, the free space on the right.
@@ -213,7 +214,7 @@ public sealed partial class ScreenRenderer
         float barRight = lifeRight - 40, barWidth = Portrait ? 44 : Math.Min(90, width * 0.2f);
         if (drive.UsedFraction is { } used)
         {
-            DrawDriveBar(barRight - barWidth, baseline - 5, barWidth, 4, used, theme.Accent, theme);
+            DrawDriveBar(barRight - barWidth, baseline - 5, barWidth, 4, used, options.System.Accent, theme);
             paint.Color = theme.Muted;
             _canvas.DrawText(string.Create(CultureInfo.InvariantCulture, $"{MathF.Round(used * 100)}%"),
                 barRight - barWidth - 6, baseline, SKTextAlign.Right, smallFont, paint);
@@ -245,7 +246,7 @@ public sealed partial class ScreenRenderer
             paint.Color = theme.Muted;
             _canvas.DrawText(percent, left, second, SKTextAlign.Left, smallFont, paint);
             float barLeft = left + 40;
-            DrawDriveBar(barLeft, second - 5, right - 50 - barLeft, 4, used, theme.Accent, theme);
+            DrawDriveBar(barLeft, second - 5, right - 50 - barLeft, 4, used, options.System.Accent, theme);
         }
     }
     /// <summary>The state as a dot and a word, right-aligned at <paramref name="right"/>; returns how wide it is.</summary>
@@ -274,7 +275,7 @@ public sealed partial class ScreenRenderer
     /// <summary>Good in the design's main colour, caution and bad in its alert colour, unknown muted.</summary>
     private static SKColor DriveColor(DriveState state, RenderOptions options) => state switch
     {
-        DriveState.Good => options.Theme.Accent,
+        DriveState.Good => options.System.Accent,
         DriveState.Caution or DriveState.Bad => options.System.Alert,
         _ => options.Theme.Muted
     };

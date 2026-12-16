@@ -404,11 +404,11 @@ public sealed partial class ScreenRenderer : IDisposable
 
     /// <summary>
     /// Big digits (shrunk to fit) with a small AM/PM after them, centred on <paramref name="anchorX"/> or, with
-    /// <paramref name="alignRight"/>, ending there.
+    /// <paramref name="alignRight"/>, ending there. In the theme's clock colours unless given others.
     /// </summary>
     private void DrawTimeWithSuffix(
         Theme theme, ClockFont clockFont, string text, string suffix, float anchorX, float baseline, float maxWidth, float maxSize,
-        float suffixPx = 22, bool alignRight = false)
+        float suffixPx = 22, bool alignRight = false, SKColor[]? digits = null, SKColor? suffixColor = null)
     {
         using var paint = new SKPaint { IsAntialias = true };
         using var suffixFont = new SKFont(Typeface("inter-latin-600-normal.ttf"), suffixPx);
@@ -421,11 +421,11 @@ public sealed partial class ScreenRenderer : IDisposable
         float textWidth = font.MeasureText(text);
         float total = textWidth + suffixWidth;
         float startX = alignRight ? anchorX - total : anchorX - total / 2;
-        FillText(theme.Primary, text, startX, baseline, textWidth, font, paint);
+        FillText(digits ?? theme.Primary, text, startX, baseline, textWidth, font, paint);
 
         if (suffix.Length > 0)
         {
-            paint.Color = theme.Accent;
+            paint.Color = suffixColor ?? theme.Accent;
             _canvas.DrawText(suffix, startX + textWidth + 10, baseline, SKTextAlign.Left, suffixFont, paint);
         }
     }
