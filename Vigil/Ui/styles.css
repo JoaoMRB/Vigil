@@ -681,3 +681,15 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 .drive-life i { display: block; height: 100%; border-radius: 2px; background: var(--ok); }
 .drive[data-state="caution"] .drive-life i { background: var(--warn); }
 .drive[data-state="bad"] .drive-life i { background: var(--err); }
+
+/* Apps seen as games, each with its switch */
+.game-apps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.game-apps:empty { display: none; }
+.game-app { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.game-app-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.game-app-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-app-name small { margin-left: 6px; color: var(--subtle); font-weight: 400; }
+.game-app-state { color: var(--muted); font-size: 13px; }
+.game-app-state:empty { display: none; }
+.game-app[data-now] .game-app-state { color: var(--ok); }
+.game-app[data-off] .game-app-name { color: var(--muted); }

@@ -28,7 +28,7 @@ public static class Simulator
         settings.Views = [.. settings.Views];
         var link = new SimulatedLink();
         // Games here last seconds: a summary after any game of 10 seconds or more, to see it.
-        using var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { MinGameLength = TimeSpan.FromSeconds(10), KeepFiles = false };
+        using var display = new DisplayService(settings, () => link, link.FullScreenApp) { MinGameLength = TimeSpan.FromSeconds(10), KeepFiles = false };
         using var form = new SimulatorForm(settings, display, link);
         display.Start();
         Application.Run(form);
@@ -47,7 +47,7 @@ public static class Simulator
         // Never saved. No summary after games until its own cases: the others expect the usual view at once.
         var settings = new Settings { Brightness = 60, LockScreen = "dim", GameSummary = new GameSummarySettings { On = false } };
         var link = new SimulatedLink();
-        var display = new DisplayService(settings, () => link, () => link.GameFullScreen) { GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(3), KeepFiles = false };
+        var display = new DisplayService(settings, () => link, link.FullScreenApp) { GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(3), KeepFiles = false };
         display.Start();
 
         void Check(string name, Func<bool> done, int timeoutMs)
@@ -201,6 +201,19 @@ public static class Simulator
             Check("locked, the screen still full: no game", () => !display.Gaming, 0);
             display.SetLocked(false);
             Check("unlocked, the game still full screen: a game again", () => display.Gaming, 3000);
+            // An app that fills the screen but is no game (a video player), once marked as such: the game is over at
+            // once, and the app starts none while it stays full screen. Unmarked, it is a game again.
+            Check("the game's app: seen as a game", () => display.CurrentGame?.Id == link.Game.Id &&
+                display.GameApps.All.FirstOrDefault()?.Id == link.Game.Id, 0);
+            settings.NotGames = [link.Game.Id];
+            display.ApplySettings();
+            Check("marked as no game: the game is over", () => !display.Gaming && display.CurrentGame is null, 1500);
+            Thread.Sleep(1500); // past the hold, still full screen
+            Check("no game, still full screen: no game", () => !display.Gaming, 0);
+            Check("no game: still in the apps seen", () => display.GameApps.All.Any(a => a.Id == link.Game.Id), 0);
+            settings.NotGames = [];
+            display.ApplySettings();
+            Check("unmarked: a game again", () => display.Gaming, 3000);
             settings.GameView = "off";
             display.ApplySettings();
             Check("games set to the usual views: at once", () => !display.Gaming, 1500);
@@ -219,11 +232,31 @@ public static class Simulator
                 display.Frame(DateTime.Now) is { View: ScreenView.GameSummary, Data.Game: { } game } &&
                 game.Length.TotalSeconds >= 3 && (game.CpuLoadAvg is not null || game.CpuTempMax is not null), 3000);
             Check("summary: stays for its seconds", () => display.ShowingSummary, 0);
+            Check("summary: of the game's app", () => display.LastGame?.App?.Id == link.Game.Id, 0);
             link.GameFullScreen = true;
             Check("a new game: the summary goes", () => !display.ShowingSummary && Showing() == ScreenView.Clock, 3000);
             link.GameFullScreen = false;
             Thread.Sleep(2500); // a game of about a second: too short
             Check("a short game: no summary", () => !display.ShowingSummary && Showing() == ScreenView.Clock, 0);
+            // A summary goes with its app once that is marked as no game; marked mid-game, the app gets none.
+            display.ShowLastGame();
+            Check("the last game on the screen again", () => display.ShowingSummary, 1500);
+            settings.NotGames = [link.Game.Id];
+            display.ApplySettings();
+            Check("its app marked as no game: the summary goes", () => !display.ShowingSummary && display.LastGame is null, 1500);
+            settings.NotGames = [];
+            display.ApplySettings();
+            link.GameFullScreen = true;
+            Thread.Sleep(5000); // past the hold, and longer than the shortest game summed up
+            Check("a game long enough for a summary", () => display.CurrentGame is not null, 0);
+            settings.NotGames = [link.Game.Id];
+            display.ApplySettings();
+            Check("marked as no game mid-game: over", () => display.CurrentGame is null, 1500);
+            link.GameFullScreen = false;
+            Thread.Sleep(2500); // past the hold
+            Check("marked as no game mid-game: no summary", () => !display.ShowingSummary && display.LastGame is null, 0);
+            settings.NotGames = [];
+            display.ApplySettings();
             settings.GameSummary = new GameSummarySettings { On = false };
             display.ApplySettings();
 

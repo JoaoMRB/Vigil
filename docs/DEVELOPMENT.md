@@ -23,10 +23,11 @@ Vigil/
   i18n/             the texts drawn on the screen, in en, pt, es, fr, de and it
   Sensors.cs        PC sensors (LibreHardwareMonitor) and the volume (NAudio)
   Media.cs          what is playing, from Windows' media controls
-  GameDetector.cs   whether a game fills the screen
+  GameDetector.cs   whether a game fills the screen, and which app it is
+  GameApps.cs       the apps seen as games (game-apps.json), which the window lists to mark one as no game
   Updater.cs        the daily update check and the silent install
   Settings.cs       the settings file and the start-up entry
-  DataFiles.cs      the other files next to it (last game, temperature history), written the safe way
+  DataFiles.cs      the other files next to it (last game, apps seen as games, temperature history), written the safe way
   GameSummary.cs    the summary after a game: its settings, the recorder, the numbers
   TemperatureHistory.cs  daily temperatures by power over idle (and by load), and the "hotter than normal" check
   DriveHealth.cs         the drives' health (SMART or Windows' state) every six hours, and its warnings
@@ -72,8 +73,8 @@ always with made-up numbers), `--capture mic,muted,cam` with `--corner top-left`
 warning, and `--condition` to force a weather icon. With `--sample`, it uses made-up readings
 instead of this PC's, and `--sample-names "CPU,GPU"` names their CPU and GPU.
 
-**`--game-check report.txt [--seconds 10]`** writes, once a second, whether the window in front counts as a game
-filling the screen, to try the detection with a game, a video or a maximized app.
+**`--game-check report.txt [--seconds 10]`** writes, once a second, which app fills the screen as a game (and whether it
+is marked as no game) and the window in front, to try the detection with a game, a video or a maximized app.
 
 **`--simulate`** opens a pretend display, with buttons to pull the cable, stall the link, refuse connections, lock
 the PC, put it to sleep and start a full-screen game (one of 10 seconds or more gets its summary after it).

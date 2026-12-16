@@ -60,6 +60,7 @@ public sealed class MainForm : Form
 
         _display.StatusChanged += OnStatusChanged;
         _display.LastGameChanged += OnLastGameChanged;
+        _display.CurrentGameChanged += OnCurrentGameChanged;
         _display.Drives.Changed += OnDrivesChanged;
         _display.Capture.CameraSeenChanged += OnCameraSeenChanged;
         _display.WindowOpened(); // the preview shows the sensors, with or without the screen
@@ -96,6 +97,7 @@ public sealed class MainForm : Form
         {
             _display.StatusChanged -= OnStatusChanged;
             _display.LastGameChanged -= OnLastGameChanged;
+            _display.CurrentGameChanged -= OnCurrentGameChanged;
             _display.Drives.Changed -= OnDrivesChanged;
             _display.Capture.CameraSeenChanged -= OnCameraSeenChanged;
             _display.WindowClosed();
@@ -170,6 +172,7 @@ public sealed class MainForm : Form
                     ShowStatus();
                     SendFrame();
                     SendThumbs();
+                    SendGameApps();
                     PostCpuTemp();
                     PostUpdate();
                     _timer.Start();
@@ -258,6 +261,7 @@ public sealed class MainForm : Form
             case "driveWarning": s.DriveWarning = value.GetBoolean(); break;
             case "guideDone": s.GuideDone = value.GetBoolean(); break;
             case "gameView": s.GameView = value.GetString() ?? ""; break;
+            case "notGames": s.NotGames = Strings(value); break;
             case "capture":
                 // A new object, never changed in place: the display thread may be reading the old one. Normalise cleans it.
                 s.Capture = new CaptureSettings
@@ -329,6 +333,7 @@ public sealed class MainForm : Form
         SendFrame();
         // The previews follow the theme, the clock font and the design's own colours.
         if (key is "theme" or "font" or "systemDesign" or "designStyle" or "customTiles" or "orientation" or "gameSummary" or "use24h") SendThumbs();
+        if (key is "use24h") SendGameApps(); // its dates
     }
 
     private static string? OptionalString(JsonElement parent, string name) =>
@@ -545,6 +550,7 @@ public sealed class MainForm : Form
             minMinutes = _settings.GameSummary.MinMinutes,
             items = _settings.GameSummary.Items
         },
+        notGames = _settings.NotGames,
         nightDim = _settings.NightDim,
         nightStart = _settings.NightStart,
         nightEnd = _settings.NightEnd,
@@ -672,9 +678,34 @@ public sealed class MainForm : Form
         {
             type = "summaryThumb",
             image = "data:image/webp;base64," + Convert.ToBase64String(summary.AsSpan()),
-            // When the last game ended, as the page shows a date: "9 December, 23:25".
-            last = last is null ? null : last.End.ToString(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern + ", " +
-                (s.Use24h ? "HH:mm" : "h:mm tt"), CultureInfo.CurrentCulture)
+            last = last is null ? null : ShortDate(last.End),
+            lastApp = last?.App?.Name
+        });
+    }
+
+    /// <summary>A date as the page shows one: "9 December, 23:25".</summary>
+    private string ShortDate(DateTime at) =>
+        at.ToString(CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern + ", " + (_settings.Use24h ? "HH:mm" : "h:mm tt"),
+            CultureInfo.CurrentCulture);
+
+    /// <summary>A game started or ended, or another app took its place: the list of apps seen as games follows.</summary>
+    private void OnCurrentGameChanged()
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(SendGameApps);
+    }
+
+    /// <summary>
+    /// The apps seen filling the screen as games, the latest first, for the switches that mark one as no game; and the
+    /// one filling it now. The page adds the apps marked as no game that are not among them, by their ids.
+    /// </summary>
+    private void SendGameApps()
+    {
+        if (!_ready || IsDisposed) return;
+        Post(new
+        {
+            type = "gameApps",
+            apps = _display.GameApps.All.Select(a => new { id = a.Id, name = a.Name, seen = ShortDate(a.LastSeen) }),
+            now = _display.CurrentGame?.Id
         });
     }
 

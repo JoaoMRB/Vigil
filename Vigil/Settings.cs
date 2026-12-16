@@ -57,6 +57,20 @@ public sealed class Settings
     /// <summary>Once a game is over, how long it lasted and how hot the PC got, for a few seconds.</summary>
     public GameSummarySettings GameSummary { get; set; } = new();
 
+    /// <summary>
+    /// Apps that fill the screen but are no games (a video player, a streaming app), by <see cref="GameApp.Id"/>:
+    /// they neither change the screen nor get a summary.
+    /// </summary>
+    public List<string> NotGames { get; set; } = [];
+    public const int MaxNotGames = 200;
+
+    /// <summary>An app's id as <see cref="GameApp.Id"/> has it: the program's name in lower case, without ".exe".</summary>
+    public static string CleanAppId(string id)
+    {
+        id = id.Trim().ToLowerInvariant();
+        return id.EndsWith(".exe", StringComparison.Ordinal) ? id[..^4] : id;
+    }
+
     /// <summary>A warning over every view while an app uses the microphone or the camera.</summary>
     public CaptureSettings Capture { get; set; } = new();
 
@@ -179,6 +193,8 @@ public sealed class Settings
         if (!LockScreenChoices.Contains(LockScreen)) LockScreen = "dim";
         if (!GameViewChoices.Contains(GameView)) GameView = "off";
         GameSummary = (GameSummary ?? new GameSummarySettings()).Cleaned();
+        NotGames = (NotGames ?? []).OfType<string>().Select(CleanAppId).Where(id => id.Length is > 0 and <= 260)
+            .Distinct().Take(MaxNotGames).ToList();
         Capture = (Capture ?? new CaptureSettings()).Cleaned();
         if (!Render.Orientations.All.Contains(Orientation)) Orientation = Render.Orientations.Default;
         NightStart = ParseTime(NightStart, 22).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);

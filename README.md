@@ -138,7 +138,8 @@ Your settings are kept.
 - **Locked:** while the PC is locked, the screen dims to just the time. It can also turn off, or keep going.
 - **Asleep:** before the PC sleeps, the screen turns off. It comes back by itself when the PC wakes.
 - **Games:** after a game or a video has filled the screen for 5 seconds, the display switches to the system view or
-  the clock. It goes back to your views once you leave.
+  the clock. It goes back to your views once you leave. The window lists the apps it took for games: switch off one
+  that is no game, such as a streaming app or a video player, and it no longer counts.
 - **After a game:** once a game of 10 minutes or more is over, the screen shows for a few seconds how long it lasted
   and up to four readings you pick: the highest or average CPU and GPU temperatures and loads, the highest power,
   memory or video memory, and the time a temperature spent past its limit. You choose how long it stays, the

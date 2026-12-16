@@ -8,7 +8,7 @@
  *
  * App -> page: init {lang, strings, ...}, settings, status {state, key, detail}, frame, cityResults,
  *              system {autostart, admin, elevated, allUsers},
- *              update {version, current, notes, hasPage, installing, failure}
+ *              update {version, current, notes, hasPage, installing, failure}, gameApps {apps: [{id, name, seen}], now}
  * Page -> app: ready, set {key, value}, searchCity {id, name}, autostart {value}, admin {value}, diagnostics,
  *              hold {view}, screen {on}, update {action: install | page}
  */
@@ -99,9 +99,15 @@ function receive(message) {
       break;
     case 'summaryThumb':
       $('summary-thumb').src = message.image;
-      // The last real game, or the sample until there is one.
-      $('summary-hint').textContent = message.last ? t('games.lastGame', { date: message.last }) : t('games.previewHint');
+      // The last real game (with its app, once Vigil knew it), or the sample until there is one.
+      $('summary-hint').textContent = !message.last ? t('games.previewHint')
+        : message.lastApp ? t('games.lastGameApp', { app: message.lastApp, date: message.last })
+        : t('games.lastGame', { date: message.last });
       $('summary-replay').hidden = !message.last;
+      break;
+    case 'gameApps':
+      gameApps = message;
+      syncGameApps();
       break;
     case 'designThumbs':
       for (const thumb of message.thumbs) {
@@ -912,6 +918,51 @@ function syncSummary() {
   });
 }
 
+/* ------------------------------ apps seen as games ------------------------------ */
+
+let gameApps = { apps: [], now: null }; // from the app: the apps seen as games, the latest first, and the one playing now
+
+/**
+ * A row per app seen as a game, with a switch: off marks it as no game (settings.notGames), so it no longer changes
+ * the screen nor gets a summary. An app marked as no game keeps its row even once it is no longer among those seen,
+ * by its program's name, so it can be switched on again.
+ */
+function syncGameApps() {
+  if (!model || !settings) return;
+  const notGames = settings.notGames || [];
+  const seen = gameApps.apps || [];
+  const rows = [...seen, ...notGames.filter(id => !seen.some(app => app.id === id)).map(id => ({ id, name: id, seen: null }))];
+  const list = $('game-apps');
+  // Rebuilt on every change: the switch that had the focus gets it back.
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.app : null;
+  list.replaceChildren(...rows.map(app => {
+    const counts = !notGames.includes(app.id);
+    const now = counts && app.id === gameApps.now;
+    const sw = el('button', { class: 'switch', role: 'switch', 'data-app': app.id, 'aria-label': t('games.appCounts', { app: app.name }) });
+    setSwitch(sw, counts);
+    bindSwitch(sw, on => {
+      set('notGames', on ? notGames.filter(id => id !== app.id) : [...notGames, app.id]);
+      syncGameApps();
+    });
+    const state = !counts ? t('games.appNotGame')
+      : now ? t('games.appNow')
+      : app.seen ? t('games.appSeen', { date: app.seen }) : '';
+    const item = el('li', { class: 'game-app' }, [
+      el('span', { class: 'game-app-text' }, [
+        // The program's file under its name, when that says something else: two apps may share a name.
+        el('span', { class: 'game-app-name' }, app.name.toLowerCase() === app.id ? [app.name] : [app.name, el('small', { text: `${app.id}.exe` })]),
+        el('span', { class: 'game-app-state', text: state })
+      ]),
+      sw
+    ]);
+    if (now) item.dataset.now = '';
+    if (!counts) item.dataset.off = '';
+    return item;
+  }));
+  $('game-apps-empty').hidden = rows.length > 0;
+  if (focused) list.querySelector(`[data-app="${CSS.escape(focused)}"]`)?.focus();
+}
+
 /* ------------------------------ sync from settings ------------------------------ */
 
 function sync() {
@@ -958,6 +1009,7 @@ function sync() {
   markLock(settings.lockScreen);
   markGame(settings.gameView);
   syncSummary();
+  syncGameApps();
   syncCapture();
   if ($('guide').open) syncGuide();
   syncDesign();

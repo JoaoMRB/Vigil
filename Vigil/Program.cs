@@ -50,10 +50,15 @@ internal static class Program
         if (gameCheck >= 0 && gameCheck + 1 < args.Length)
         {
             int seconds = int.TryParse(Option(args, "--seconds"), out int s) ? Math.Clamp(s, 1, 600) : 10;
+            List<string> notGames = Settings.Load().NotGames;
             var lines = new List<string>();
             for (int i = 0; i < seconds; i++)
             {
-                lines.Add($"{DateTime.Now:HH:mm:ss} {(GameDetector.FullScreenAppRunning() ? "full screen" : "not full screen")}  {GameDetector.DescribeForeground()}");
+                // Every app that fills the screen, with the ones marked as no game said so: what the detector passes over.
+                string state = GameDetector.FullScreenApp(_ => true) is { } app
+                    ? $"full screen: {app.Id}{(notGames.Contains(app.Id) ? " (marked as no game)" : "")}"
+                    : "not full screen";
+                lines.Add($"{DateTime.Now:HH:mm:ss} {state}  {GameDetector.DescribeForeground()}");
                 Thread.Sleep(1000);
             }
             File.WriteAllLines(args[gameCheck + 1], lines);

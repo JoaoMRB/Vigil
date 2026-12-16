@@ -20,7 +20,7 @@ internal static class MemoryTest
         if (design is not null) settings.SystemDesign = design;
         var link = new SimulatedLink();
         // KeepFiles off: the drives' warnings and the history are not this test's to write.
-        using var display = new DisplayService(settings, () => link, () => false) { KeepFiles = false };
+        using var display = new DisplayService(settings, () => link, () => null) { KeepFiles = false };
         display.Start();
 
         var report = new List<string>

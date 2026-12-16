@@ -49,7 +49,10 @@ public sealed class GameSummarySettings
     };
 }
 
-/// <summary>One game, summed up: when it ran, and the highest and average readings while it did.</summary>
+/// <summary>
+/// One game, summed up: when it ran, and the highest and average readings while it did. <see cref="App"/> is the app
+/// that filled the screen (none in a summary from before Vigil told apps apart).
+/// </summary>
 public sealed record GameSummary(
     DateTime Start,
     DateTime End,
@@ -65,7 +68,8 @@ public sealed record GameSummary(
     float? VramMaxGb,
     TimeSpan AlertTime,
     bool CpuHot,
-    bool GpuHot)
+    bool GpuHot,
+    GameApp? App = null)
 {
     public TimeSpan Length => End - Start;
 
@@ -79,7 +83,7 @@ public sealed record GameSummary(
 /// Sums up a game while it runs, from the sensors' readings. Each reading counts once, however often it is offered
 /// (the screen asks every second, the sensors read every two).
 /// </summary>
-public sealed class GameRecorder(DateTime start)
+public sealed class GameRecorder(DateTime start, GameApp? app = null)
 {
     /// <summary>A gap longer than this between readings (the sensors paused) does not count as time in alert.</summary>
     private static readonly TimeSpan MaxGap = TimeSpan.FromSeconds(10);
@@ -93,6 +97,9 @@ public sealed class GameRecorder(DateTime start)
     private TimeSpan _alert;
 
     public DateTime Start { get; } = start;
+
+    /// <summary>The app that filled the screen when the game began.</summary>
+    public GameApp? App { get; } = app;
 
     /// <summary>How many readings were taken: none means the sensors never ran, and there is nothing to show.</summary>
     public int Samples { get; private set; }
@@ -121,7 +128,7 @@ public sealed class GameRecorder(DateTime start)
         _cpuTemp.Max, _cpuTemp.Average, _approx, _cpuLoad.Average,
         _gpuTemp.Max, _gpuTemp.Average, _gpuLoad.Average,
         _power, _ram, _vram, _alert,
-        _cpuTemp.Max >= limits.CpuTemp, _gpuTemp.Max >= limits.GpuTemp);
+        _cpuTemp.Max >= limits.CpuTemp, _gpuTemp.Max >= limits.GpuTemp, App);
 
     private static float? Max(float? a, float? b) => a is null ? b : b is null ? a : MathF.Max(a.Value, b.Value);
 

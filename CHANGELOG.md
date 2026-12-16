@@ -4,6 +4,19 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 
 ## [Unreleased]
 
+### Added
+- *Apps seen as games*, in the *Games* card: every app that has filled the screen as a game, by its name, with when it
+  last did. A streaming app, a video player or anything else that is no game can be switched off there: it no longer
+  changes the screen nor gets a summary, and Vigil keeps following a real game on the other monitor while it plays.
+  Switched off in the middle of a "game", that ends at once, without a summary, and the last game's summary goes too
+  when it was that app's. The summary in the window now names the app it was of. *--game-check* says which app fills
+  the screen, and whether it is marked as no game.
+
+### Fixed
+- The lock screen is no longer taken for a game. It fills the monitor like a borderless game, and its window stays
+  open, hidden, after unlocking, so a PC left locked could end with a summary of hours of a "game" nobody played.
+  Locking the PC now ends a game, and a window Windows keeps hidden (cloaked) never counts as one.
+
 ## [0.5.2] - 2026-12-11
 
 ### Added
@@ -56,9 +69,6 @@ All notable changes to Vigil are listed here. Versions follow [Semantic Versioni
 - With two monitors, using the other one during a game (a chat, a browser) no longer ends the game after five
   seconds: it goes on while the game's window is open, not minimized and filling its monitor, so the summary covers
   the whole game instead of its last piece. *--game-check* now describes the window in front.
-- The lock screen is no longer taken for a game. It fills the monitor like a borderless game, and its window stays
-  open, hidden, after unlocking, so a PC left locked could end with a summary of hours of a "game" nobody played.
-  Locking the PC now ends a game, and a window Windows keeps hidden (cloaked) never counts as one.
 
 ## [0.5.1] - 2026-12-09
 
