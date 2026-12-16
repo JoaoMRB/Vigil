@@ -109,6 +109,10 @@ function receive(message) {
       gameApps = message;
       syncGameApps();
       break;
+    case 'busy':
+      busyInfo = message;
+      syncBusy();
+      break;
     case 'designThumbs':
       for (const thumb of message.thumbs) {
         const img = document.querySelector('img[data-design="' + thumb.id + '"]');
@@ -454,6 +458,7 @@ function build() {
 
   buildSummary();
   buildCapture();
+  buildBusy();
   buildHistory();
   buildGuide();
   buildTabs();
@@ -963,6 +968,107 @@ function syncGameApps() {
   if (focused) list.querySelector(`[data-app="${CSS.escape(focused)}"]`)?.focus();
 }
 
+/* ------------------------------ what keeps the PC busy ------------------------------ */
+
+// From the app: the apps seen keeping the PC busy (busy now, then the history's), the ones busy now, and the history.
+let busyInfo = { apps: [], now: [], episodes: [] };
+let busyShowAll = false;
+let busyClearArmed = 0;
+const BUSY_SHOWN = 8; // episodes listed before "Show all"
+
+/** Sends the busy settings with one part changed. */
+function setBusy(patch) {
+  set('busy', { ...settings.busy, ...patch });
+  syncBusy();
+}
+
+function buildBusy() {
+  bindSwitch($('busy-on'), on => setBusy({ on }));
+  $('busy-more').addEventListener('click', () => {
+    busyShowAll = !busyShowAll;
+    syncBusy();
+  });
+  // Deleting cannot be undone: the first press asks, a second one within a few seconds deletes.
+  $('busy-clear').addEventListener('click', () => {
+    const button = $('busy-clear');
+    if (Date.now() < busyClearArmed) {
+      busyClearArmed = 0;
+      button.textContent = t('history.clearButton');
+      delete button.dataset.state;
+      send({ type: 'busyClear' });
+      return;
+    }
+    busyClearArmed = Date.now() + 4000;
+    button.textContent = t('history.clearConfirm');
+    button.dataset.state = 'failed';
+    setTimeout(() => {
+      if (busyClearArmed && Date.now() >= busyClearArmed) {
+        busyClearArmed = 0;
+        button.textContent = t('history.clearButton');
+        delete button.dataset.state;
+      }
+    }, 4100);
+  });
+}
+
+/**
+ * The Screen tab: the switch, and a row per app seen keeping the PC busy with a switch of its own; off leaves it out
+ * (settings.busy.ignore), so it no longer counts. An app left out keeps its row once gone from the history. svchost's
+ * row stands for every Windows service. The Health tab: the history, the latest first.
+ */
+function syncBusy() {
+  if (!model || !settings) return;
+  const busy = settings.busy;
+  setSwitch($('busy-on'), busy.on);
+  $('busy-options').hidden = !busy.on;
+
+  const seen = busyInfo.apps || [];
+  const rows = [...seen, ...busy.ignore.filter(id => !seen.some(app => app.id === id)).map(id => ({ id, name: id, seen: null, gone: true }))];
+  const list = $('busy-apps');
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.app : null;
+  list.replaceChildren(...rows.map(app => {
+    const name = app.id === 'svchost' ? t('busy.services') : app.name || app.id;
+    const counts = !busy.ignore.includes(app.id);
+    const now = counts && (busyInfo.now || []).includes(app.id);
+    const sw = el('button', { class: 'switch', role: 'switch', 'data-app': app.id, 'aria-label': t('busy.appCounts', { app: name }) });
+    setSwitch(sw, counts);
+    bindSwitch(sw, on => setBusy({ ignore: on ? busy.ignore.filter(id => id !== app.id) : [...busy.ignore, app.id] }));
+    const state = !counts ? t('busy.appLeftOut')
+      : now ? t('busy.appNow')
+      : app.seen ? t('busy.appSeen', { date: app.seen }) : '';
+    const item = el('li', { class: 'game-app' }, [
+      el('span', { class: 'game-app-text' }, [
+        el('span', { class: 'game-app-name' }, name.toLowerCase() === app.id ? [name] : [name, el('small', { text: `${app.id}.exe` })]),
+        el('span', { class: 'game-app-state', text: state })
+      ]),
+      sw
+    ]);
+    if (now) item.dataset.busy = '';
+    if (!counts) item.dataset.off = '';
+    return item;
+  }));
+  $('busy-apps-empty').hidden = rows.length > 0;
+  if (focused) list.querySelector(`[data-app="${CSS.escape(focused)}"]`)?.focus();
+
+  const episodes = busyInfo.episodes || [];
+  $('busy-history-status').textContent = episodes.length === 0 ? t('busy.historyEmpty') : '';
+  $('busy-history-status').hidden = episodes.length > 0;
+  const percent = new Intl.NumberFormat(document.documentElement.lang, { style: 'percent' });
+  const shown = busyShowAll ? episodes : episodes.slice(0, BUSY_SHOWN);
+  $('busy-history').replaceChildren(...shown.map(e => {
+    const when = [e.start, e.length];
+    if (e.during) when.push(e.during.game ? t('busy.duringGame', { game: e.during.name }) : t('busy.duringVideo'));
+    return el('li', { class: 'busy-entry' }, [
+      el('span', { class: 'busy-when', text: when.join(' · ') }),
+      el('span', { class: 'busy-what' }, e.apps.map(a => el('span', {}, [a.name, el('b', { text: percent.format(a.share / 100) })])))
+    ]);
+  }));
+  const more = $('busy-more');
+  more.hidden = episodes.length <= BUSY_SHOWN;
+  more.textContent = busyShowAll ? t('busy.less') : t('busy.more', { count: episodes.length });
+  $('busy-clear').disabled = episodes.length === 0;
+}
+
 /* ------------------------------ sync from settings ------------------------------ */
 
 function sync() {
@@ -1010,6 +1116,7 @@ function sync() {
   markGame(settings.gameView);
   syncSummary();
   syncGameApps();
+  syncBusy();
   syncCapture();
   if ($('guide').open) syncGuide();
   syncDesign();

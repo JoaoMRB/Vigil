@@ -27,12 +27,14 @@ Vigil/
   GameApps.cs       the apps seen as games (game-apps.json), which the window lists to mark one as no game
   Updater.cs        the daily update check and the silent install
   Settings.cs       the settings file and the start-up entry
-  DataFiles.cs      the other files next to it (last game, apps seen as games, temperature history), written the safe way
+  DataFiles.cs      the other files next to it (last game, apps seen as games, temperature history, what kept the PC busy), written the safe way
   GameSummary.cs    the summary after a game: its settings, the recorder, the numbers
   TemperatureHistory.cs  daily temperatures by power over idle (and by load), and the "hotter than normal" check
   DriveHealth.cs         the drives' health (SMART or Windows' state) every six hours, and its warnings
   DriveSpace.cs          the volumes on each drive and whether a hard disk rests, asked of Windows without waking it
   CaptureWatch.cs   whether the microphone or the camera is in use (Windows' own record of it)
+  BusyProbe.cs      the CPU as Windows counts it: the whole of it, and each app's share once it is busy
+  BusyWatch.cs      what keeps the PC busy in the background: when it counts, and its history (busy.json)
   Simulator.cs      --simulate and --simulate-test
   Log.cs            the log in %LocalAppData%\Vigil\logs
 installer/          Inno Setup script
@@ -66,7 +68,8 @@ the temp folder to one only administrators can write to, and checks that writing
 link are refused, and that the same write without `AsUser` would have gone through. It also registers a task named
 `Vigil-selftest` the way the start-up task is registered, without a file, and removes it. It leaves nothing behind.
 
-**`--png`** takes `--view` (clock, system, weather, world, music, drives or summary; drives with `--sample` takes `--drive-count N`), `--design`, `--theme`, `--orientation`
+**`--png`** takes `--view` (clock, system, weather, world, music, drives, summary or busy; drives with `--sample` takes `--drive-count N`, busy
+always uses made-up apps and takes `--busy-apps N` for fewer of them), `--design`, `--theme`, `--orientation`
 (landscape, landscape-flipped, portrait-right or portrait-left), `--tiles` for the Custom design's cards
 (`cpu-temp,gpu-fan,...`), `--items` for the readings of the summary after a game (`cpu-temp-max,power-max,...`,
 always with made-up numbers), `--capture mic,muted,cam` with `--corner top-left` for the microphone and camera
@@ -76,10 +79,15 @@ instead of this PC's, and `--sample-names "CPU,GPU"` names their CPU and GPU.
 **`--game-check report.txt [--seconds 10]`** writes, once a second, which app fills the screen as a game (and whether it
 is marked as no game) and the window in front, to try the detection with a game, a video or a maximized app.
 
+**`--busy-check report.txt [--seconds 60]`** writes, every 2 seconds, how busy the CPU is, the five busiest apps, the
+app in front and whether that counts as the PC kept busy in the background, then what went into the history: to tune
+the limit (15% for 20 seconds) with real use.
+
 **`--simulate`** opens a pretend display, with buttons to pull the cable, stall the link, refuse connections, lock
-the PC, put it to sleep and start a full-screen game (one of 10 seconds or more gets its summary after it).
-**`--simulate-test`** runs those cases by itself in about 45 seconds, along with checks of the night dimming, the
-game profile, the summary after a game, the temperature history, the music view's turn and the turned pictures. It exits with 0 when every
+the PC, put it to sleep, start a full-screen game (one of 10 seconds or more gets its summary after it) and keep the PC busy
+in the background.
+**`--simulate-test`** runs those cases by itself in about two minutes, along with checks of the night dimming, the
+game profile, the summary after a game, what keeps the PC busy, the temperature history, the music view's turn and the turned pictures. It exits with 0 when every
 case passes. Neither touches the real display, the start-up entry or the settings file.
 
 **`--update-test`** does everything an update does except run the installer. With `--update-feed`, it reads the

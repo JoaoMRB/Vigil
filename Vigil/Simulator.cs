@@ -27,9 +27,13 @@ public static class Simulator
         Settings settings = Settings.Load();
         settings.Views = [.. settings.Views];
         var link = new SimulatedLink();
+        var busy = new SimulatedBusyProbe();
         // Games here last seconds: a summary after any game of 10 seconds or more, to see it.
-        using var display = new DisplayService(settings, () => link, link.FullScreenApp) { MinGameLength = TimeSpan.FromSeconds(10), KeepFiles = false };
-        using var form = new SimulatorForm(settings, display, link);
+        using var display = new DisplayService(settings, () => link, link.FullScreen, new BusyWatch(busy, keepFiles: false))
+        {
+            MinGameLength = TimeSpan.FromSeconds(10), KeepFiles = false
+        };
+        using var form = new SimulatorForm(settings, display, link, busy);
         display.Start();
         Application.Run(form);
         return 0;
@@ -47,7 +51,13 @@ public static class Simulator
         // Never saved. No summary after games until its own cases: the others expect the usual view at once.
         var settings = new Settings { Brightness = 60, LockScreen = "dim", GameSummary = new GameSummarySettings { On = false } };
         var link = new SimulatedLink();
-        var display = new DisplayService(settings, () => link, link.FullScreenApp) { GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(3), KeepFiles = false };
+        // Busy here once it lasts 2.5 s, over 1.5 s after; the CPU is read at every tick of the loop.
+        var busy = new SimulatedBusyProbe();
+        var busyWatch = new BusyWatch(busy, keepFiles: false) { Hold = TimeSpan.FromSeconds(2.5), Release = TimeSpan.FromSeconds(1.5) };
+        var display = new DisplayService(settings, () => link, link.FullScreen, busyWatch)
+        {
+            GameHoldMs = 1000, MinGameLength = TimeSpan.FromSeconds(3), KeepFiles = false, BusySampleMs = 500
+        };
         display.Start();
 
         void Check(string name, Func<bool> done, int timeoutMs)
@@ -259,6 +269,121 @@ public static class Simulator
             display.ApplySettings();
             settings.GameSummary = new GameSummarySettings { On = false };
             display.ApplySettings();
+
+            // What keeps the PC busy in the background. Only the clock takes turns here; each view gets 3 s.
+            {
+                static AppLoad Load(string id, float share) => SimulatedBusyProbe.Load(id, share);
+                BusyNow? OnScreen() => display.Frame(DateTime.Now).Data.Busy;
+                IReadOnlyList<BusyEpisode> History() => display.Busy.History;
+                settings.ViewSeconds = 3;
+                display.ApplySettings();
+                // What the pretend PC's antivirus file calls itself; the screen says it in plain words.
+                busy.Names["msmpeng"] = "Antimalware Service Executable";
+
+                int reads = busy.AppReads;
+                Thread.Sleep(2500);
+                Check("calm: the apps are never read", () => busy.AppReads == reads && display.Busy.Current is null, 0);
+
+                busy.Loads = [Load("tiworker", 0.30f)];
+                Thread.Sleep(400); // one sample at most
+                busy.Loads = [];
+                Thread.Sleep(2500);
+                Check("a short spike: nothing, and no history", () => display.Busy.Current is null && History().Count == 0 &&
+                    Showing() == ScreenView.Clock, 0);
+
+                busy.Front = "handbrake";
+                busy.Loads = [Load("handbrake", 0.60f), Load("tiworker", 0.05f)];
+                Thread.Sleep(4000);
+                Check("busy in front: nothing", () => display.Busy.Current is null && Showing() == ScreenView.Clock, 0);
+
+                busy.Loads = [Load("handbrake", 0.60f), Load("msmpeng", 0.10f), Load("tiworker", 0.25f)];
+                Check("busy in the background: on the screen at once", () => Showing() == ScreenView.Busy, 5000);
+                Check("busy: the apps in the background, the busiest first", () =>
+                    OnScreen() is { Apps: [{ Id: "tiworker" }, { Id: "msmpeng" }], Total: > 0.9f }, 0);
+                Check("busy: named as their files say, Windows' own work in plain words", () =>
+                    OnScreen() is { Apps: [_, { Name: "Antimalware Service Executable" } defender] } &&
+                    display.Text.BusyAppName(defender) is var plain && plain != defender.Name && !plain.StartsWith("SCREEN.", StringComparison.Ordinal) &&
+                    new[] { "tiworker", "searchindexer", "compattelrunner", "system", "memory compression" }
+                        .All(id => !display.Text.BusyAppName(new BusyApp(id, id, 0)).StartsWith("SCREEN.", StringComparison.Ordinal)), 0);
+                Check("after its first turn: the clock's turn", () => Showing() == ScreenView.Clock, 6000);
+                Check("then its own turn again", () => Showing() == ScreenView.Busy &&
+                    DisplayService.ReadyViews(settings, display.Frame(DateTime.Now).Data) is [ScreenView.Clock, ScreenView.Busy], 6000);
+
+                settings.Busy = new BusySettings { Ignore = ["tiworker"] };
+                display.ApplySettings();
+                Check("its app left out: over, into the history", () => display.Busy.Current is null && History().Count == 1, 4000);
+                Check("the history: its busiest app, its times", () => History()[0] is { During: null, Apps: [{ Id: "tiworker", Share: > 0.15f }, ..] } h &&
+                    h.End - h.Start > TimeSpan.FromSeconds(4) && !h.Apps.Any(a => a.Id == "handbrake") &&
+                    h.Apps.Any(a => a.Name == "Antimalware Service Executable"), 0);
+                settings.Busy = new BusySettings();
+                display.ApplySettings();
+                busy.Front = null;
+
+                display.SetLocked(true);
+                Check("locked: measured, never on the screen", () => display.Busy.Current is not null && OnScreen() is null, 5000);
+                display.SetLocked(false);
+                Check("unlocked: on the screen at once", () => Showing() == ScreenView.Busy, 2000);
+                busy.Loads = [];
+                Check("calm again: over after a moment, into the history", () => display.Busy.Current is null && History().Count == 2, 4000);
+
+                // A game: the game itself is left out, also from the other monitor (another app in front).
+                settings.GameView = "system";
+                display.ApplySettings();
+                link.GameFullScreen = true;
+                Check("a game for the busy cases", () => display.Gaming, 3000);
+                busy.Front = "discord";
+                busy.Loads = [Load(link.Game.Id, 0.70f), Load("tiworker", 0.22f)];
+                Check("during a game: measured, never on the screen", () => display.Busy.Current is { Apps: [{ Id: "tiworker" }] } &&
+                    OnScreen() is null && Showing() == ScreenView.System, 5000);
+                busy.Loads = [Load(link.Game.Id, 0.70f)];
+                Check("during a game: into the history, with the game's name", () => History().Count == 3 &&
+                    History()[0] is { During: { Game: true } during, Apps: [{ Id: "tiworker" }] } && during.Name == link.Game.Name, 4000);
+                link.GameFullScreen = false;
+                Check("that game over", () => !display.Gaming, 3000);
+
+                // A film full screen, in an app marked as no game: no game, and no panel over it either.
+                settings.NotGames = [link.Game.Id];
+                settings.GameView = "off";
+                display.ApplySettings();
+                link.GameFullScreen = true;
+                busy.Loads = [Load("tiworker", 0.30f)];
+                Check("a film full screen: measured, never on the screen", () => display.Busy.Current is not null && OnScreen() is null &&
+                    !display.Gaming, 5000);
+                link.GameFullScreen = false;
+                Check("the film over, still busy: on the screen at once", () => Showing() == ScreenView.Busy, 2000);
+                busy.Loads = [];
+                Check("the film: in the history as a video", () => History().Count == 4 && History()[0].During is { Game: false }, 4000);
+                settings.NotGames = [];
+                busy.Front = null;
+
+                // Busy, but spread thin over many apps, none with 1%: the busiest are named all the same.
+                busy.Loads = [.. Enumerable.Range(1, 20).Select(i => Load($"app{i}", 0.008f))];
+                Check("spread thin over many apps: three of them named", () => display.Busy.Current is { Apps.Count: 3 } &&
+                    Showing() == ScreenView.Busy, 5000);
+                busy.Loads = [];
+                Check("spread thin: over, into the history with its apps", () => display.Busy.Current is null && History().Count == 5 &&
+                    History()[0].Apps.Count == 3, 4000);
+
+                settings.Busy = new BusySettings { On = false };
+                display.ApplySettings();
+                reads = busy.AppReads;
+                busy.Loads = [Load("tiworker", 0.40f)];
+                Thread.Sleep(4000);
+                Check("switched off: nothing, nothing read", () => display.Busy.Current is null && OnScreen() is null &&
+                    busy.AppReads == reads && History().Count == 5, 0);
+                busy.Loads = [];
+                settings.Busy = new BusySettings();
+                settings.ViewSeconds = 20;
+                display.ApplySettings();
+
+                // The history as busy.json keeps it (the same JSON as DataFiles), read back after a restart.
+                string json = System.Text.Json.JsonSerializer.Serialize(History().ToList());
+                List<BusyEpisode>? back = System.Text.Json.JsonSerializer.Deserialize<List<BusyEpisode>>(json);
+                Check("busy history: written and read back whole", () => back is { Count: 5 } && back.Zip(History()).All(p =>
+                    p.First.Start == p.Second.Start && p.First.End == p.Second.End && p.First.During == p.Second.During &&
+                    p.First.Apps.SequenceEqual(p.Second.Apps)), 0);
+                Check("busy history: what filled the screen kept", () => back!.Any(e => e.During is { Game: true }) && back!.Any(e => e.During is { Game: false }), 0);
+            }
 
             seen.Clear();
             link.Plugged = false;
@@ -523,7 +648,7 @@ internal sealed class SimulatorForm : Form
     private readonly Icon _icon;
     private MainForm? _window;
 
-    public SimulatorForm(Settings settings, DisplayService display, SimulatedLink link)
+    public SimulatorForm(Settings settings, DisplayService display, SimulatedLink link, SimulatedBusyProbe busy)
     {
         _settings = settings;
         _display = display;
@@ -551,6 +676,9 @@ internal sealed class SimulatorForm : Form
             Toggle("Lock the PC", "Unlock the PC", on => _display.SetLocked(on)),
             Toggle("Sleep", "Wake up", on => { if (on) Task.Run(_display.Sleep); else _display.WakeUp(); }),
             Toggle("Start a full-screen game", "Leave the game", on => _link.GameFullScreen = on),
+            Toggle("Busy in the background", "Calm again", on => busy.Loads = on
+                ? [new("msmpeng", "msmpeng", "MsMpEng", 0.24f), new("tiworker", "tiworker", "TiWorker", 0.12f), new("chrome", "chrome", "Google Chrome", 0.05f)]
+                : []),
             Button("Settings…", (_, _) => OpenSettings())
         ]);
 

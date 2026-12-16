@@ -693,3 +693,13 @@ input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgb(237 
 .game-app-state:empty { display: none; }
 .game-app[data-now] .game-app-state { color: var(--ok); }
 .game-app[data-off] .game-app-name { color: var(--muted); }
+.game-app[data-busy] .game-app-state { color: var(--warn); }
+
+/* What kept the PC busy: when, how long, during what; then the apps with their share of the CPU. */
+.busy-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.busy-history:empty { display: none; }
+.busy-entry { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
+.busy-when { color: var(--muted); font-size: 13px; }
+.busy-what { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 500; }
+.busy-what b { margin-left: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.busy-more { justify-self: start; margin-top: 10px; }

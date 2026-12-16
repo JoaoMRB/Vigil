@@ -147,6 +147,12 @@ Your settings are kept.
 - **Microphone and camera:** while an app uses the microphone or the camera, a small *MIC* or *CAM* pill shows in
   a corner of the screen, so a call or a recording you forgot about can't go unnoticed. A muted microphone shows
   struck through.
+- **What keeps the PC busy:** when apps in the background keep the CPU busy (over 15% for 20 seconds), the screen
+  says which, with their share of the CPU, in plain words: *Windows antivirus*, *Windows Update*, the service a
+  svchost runs, or the app's own name. It comes up at once, then takes its turn among your views while it lasts. The
+  app in front is left out (you know why it works), and so are apps you switch off in the window, such as a backup.
+  Never on the screen during a game or a full-screen video, but what weighed then goes into the *Health* tab's
+  history, with the game's name, so a stutter can be explained afterwards. Vigil never touches the apps it names.
 - **Hotter than normal:** Vigil learns how much the CPU and the GPU warm up over their own idle for each watt they
   draw. A warmer room lifts idle and load alike, so summer doesn't count; dust in the fans or dried thermal paste
   does. When a part warms up clearly more than it used to for a week, a notification says so, with how much faster
@@ -215,9 +221,10 @@ project, and isn't affiliated with the makers of these screens.
 | The app's name and version | Once a day | GitHub | *Check for updates*, under System |
 
 That is all. There are no analytics, no telemetry and no account. Your settings stay in
-`%AppData%\Vigil\settings.json`, next to the last game's summary and the temperature history, which you can delete
-from the *Health* tab. What's playing, and whether the microphone or the camera is in use, is read on the PC and never
-sent or logged.
+`%AppData%\Vigil\settings.json`, next to the last game's summary, the temperature history and the history of what
+kept the PC busy, which you can delete from the *Health* tab. What's playing, and whether the microphone or the camera
+is in use, is read on the PC and never sent or logged. Which apps keep the PC busy is read from Windows on the PC and
+never sent; the log names them, as it names a game, never how much they used.
 
 Vigil also keeps a small log of what it did and the errors it met, in `%LocalAppData%\Vigil\logs`. The log stays on
 your PC and stays under about 0.5 MB. It holds no city and no readings, and your user name is taken out of any path

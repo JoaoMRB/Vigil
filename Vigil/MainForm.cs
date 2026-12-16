@@ -61,6 +61,7 @@ public sealed class MainForm : Form
         _display.StatusChanged += OnStatusChanged;
         _display.LastGameChanged += OnLastGameChanged;
         _display.CurrentGameChanged += OnCurrentGameChanged;
+        _display.Busy.Changed += OnBusyChanged;
         _display.Drives.Changed += OnDrivesChanged;
         _display.Capture.CameraSeenChanged += OnCameraSeenChanged;
         _display.WindowOpened(); // the preview shows the sensors, with or without the screen
@@ -98,6 +99,7 @@ public sealed class MainForm : Form
             _display.StatusChanged -= OnStatusChanged;
             _display.LastGameChanged -= OnLastGameChanged;
             _display.CurrentGameChanged -= OnCurrentGameChanged;
+            _display.Busy.Changed -= OnBusyChanged;
             _display.Drives.Changed -= OnDrivesChanged;
             _display.Capture.CameraSeenChanged -= OnCameraSeenChanged;
             _display.WindowClosed();
@@ -173,6 +175,7 @@ public sealed class MainForm : Form
                     SendFrame();
                     SendThumbs();
                     SendGameApps();
+                    SendBusy();
                     PostCpuTemp();
                     PostUpdate();
                     _timer.Start();
@@ -223,6 +226,13 @@ public sealed class MainForm : Form
                     _display.History.Clear();
                     SendHistory();
                     break;
+                case "busy":
+                    SendBusy();
+                    break;
+                case "busyClear":
+                    // The page hears of it through Changed.
+                    _display.Busy.ClearHistory();
+                    break;
                 case "replaySummary":
                     _display.ShowLastGame();
                     SendFrame();
@@ -270,6 +280,10 @@ public sealed class MainForm : Form
                     Camera = value.GetProperty("camera").GetBoolean(),
                     Corner = value.GetProperty("corner").GetString() ?? ""
                 };
+                break;
+            case "busy":
+                // A new object, never changed in place: the display thread may be reading the old one. Normalise cleans it.
+                s.Busy = new BusySettings { On = value.GetProperty("on").GetBoolean(), Ignore = Strings(value.GetProperty("ignore")) };
                 break;
             case "gameSummary":
                 // A new object, never changed in place: the display thread may be reading the old one. Normalise cleans it.
@@ -333,7 +347,12 @@ public sealed class MainForm : Form
         SendFrame();
         // The previews follow the theme, the clock font and the design's own colours.
         if (key is "theme" or "font" or "systemDesign" or "designStyle" or "customTiles" or "orientation" or "gameSummary" or "use24h") SendThumbs();
-        if (key is "use24h") SendGameApps(); // its dates
+        if (key is "use24h")
+        {
+            // their dates
+            SendGameApps();
+            SendBusy();
+        }
     }
 
     private static string? OptionalString(JsonElement parent, string name) =>
@@ -551,6 +570,11 @@ public sealed class MainForm : Form
             items = _settings.GameSummary.Items
         },
         notGames = _settings.NotGames,
+        busy = new
+        {
+            on = _settings.Busy.On,
+            ignore = _settings.Busy.Ignore
+        },
         nightDim = _settings.NightDim,
         nightStart = _settings.NightStart,
         nightEnd = _settings.NightEnd,
@@ -707,6 +731,53 @@ public sealed class MainForm : Form
             apps = _display.GameApps.All.Select(a => new { id = a.Id, name = a.Name, seen = ShortDate(a.LastSeen) }),
             now = _display.CurrentGame?.Id
         });
+    }
+
+    /// <summary>Something started or stopped keeping the PC busy, or the history changed: the Screen and Health tabs follow.</summary>
+    private void OnBusyChanged()
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(SendBusy);
+    }
+
+    /// <summary>
+    /// What keeps the PC busy, for the window: the apps seen doing it (busy now, then the history's, one row per
+    /// program) for the switches that leave one out, and the history itself. Names as the screen gives them: Windows'
+    /// own work in plain words. svchost goes by the services it runs in the history, but its row stands for all of them.
+    /// </summary>
+    private void SendBusy()
+    {
+        if (!_ready || IsDisposed) return;
+        BusyWatch busy = _display.Busy;
+        BusyNow? now = busy.Current;
+        IReadOnlyList<BusyEpisode> history = busy.History;
+        var apps = new List<object>();
+        var listed = new HashSet<string>();
+        foreach ((BusyApp app, DateTime? at) in (now?.Apps ?? []).Select(a => (a, (DateTime?)null))
+            .Concat(history.SelectMany(e => e.Apps.Select(a => (a, (DateTime?)e.End)))))
+        {
+            if (!listed.Add(app.Id)) continue;
+            apps.Add(new { id = app.Id, name = app.Id == "svchost" ? null : _display.Text.BusyAppName(app), seen = at is { } t ? ShortDate(t) : null });
+        }
+        Post(new
+        {
+            type = "busy",
+            now = now?.Apps.Select(a => a.Id) ?? [],
+            apps,
+            episodes = history.Select(e => new
+            {
+                start = ShortDate(e.Start),
+                length = LengthText(e.End - e.Start),
+                during = e.During is { } d ? new { name = d.Name, game = d.Game } : null,
+                apps = e.Apps.Select(a => new { name = _display.Text.BusyAppName(a), share = (int)Math.Round(a.Share * 100) })
+            })
+        });
+    }
+
+    /// <summary>"25 min", "1 h 05 min": how long something kept the PC busy.</summary>
+    private static string LengthText(TimeSpan length)
+    {
+        int minutes = Math.Max(1, (int)Math.Round(length.TotalMinutes));
+        return minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60:00} min";
     }
 
     /// <summary>Draws the frame the display gets and hands it to the page as a PNG.</summary>

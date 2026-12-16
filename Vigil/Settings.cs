@@ -74,6 +74,9 @@ public sealed class Settings
     /// <summary>A warning over every view while an app uses the microphone or the camera.</summary>
     public CaptureSettings Capture { get; set; } = new();
 
+    /// <summary>What keeps the PC busy in the background: on the screen, and in the Health tab's history.</summary>
+    public BusySettings Busy { get; set; } = new();
+
     /// <summary>Turn the backlight down to <see cref="NightBrightness"/> between <see cref="NightStart"/> and <see cref="NightEnd"/>.</summary>
     public bool NightDim { get; set; }
     /// <summary>"HH:mm", local time. The night may run past midnight (22:00 to 07:00).</summary>
@@ -196,6 +199,7 @@ public sealed class Settings
         NotGames = (NotGames ?? []).OfType<string>().Select(CleanAppId).Where(id => id.Length is > 0 and <= 260)
             .Distinct().Take(MaxNotGames).ToList();
         Capture = (Capture ?? new CaptureSettings()).Cleaned();
+        Busy = (Busy ?? new BusySettings()).Cleaned();
         if (!Render.Orientations.All.Contains(Orientation)) Orientation = Render.Orientations.Default;
         NightStart = ParseTime(NightStart, 22).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
         NightEnd = ParseTime(NightEnd, 7).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);

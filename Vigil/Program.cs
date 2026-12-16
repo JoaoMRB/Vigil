@@ -27,7 +27,7 @@ internal static class Program
         // --window-png, the window shows what it finds in its update banner.
         if (Option(args, "--update-feed") is { } feed) Updater.Feed = feed;
 
-        // Vigil.exe --png out.png [--view clock|system|weather|world] [--theme id] [--design id] [--sample]
+        // Vigil.exe --png out.png [--view clock|system|weather|world|music|drives|summary|busy] [--theme id] [--design id] [--sample]
         //   [--condition kind] : draw one frame to a file and exit (to check the renderer without a display).
         int png = Array.IndexOf(args, "--png");
         if (png >= 0 && png + 1 < args.Length) return WritePng(args[png + 1], args);
@@ -55,13 +55,46 @@ internal static class Program
             for (int i = 0; i < seconds; i++)
             {
                 // Every app that fills the screen, with the ones marked as no game said so: what the detector passes over.
-                string state = GameDetector.FullScreenApp(_ => true) is { } app
+                string state = GameDetector.Check(_ => true).Game is { } app
                     ? $"full screen: {app.Id}{(notGames.Contains(app.Id) ? " (marked as no game)" : "")}"
                     : "not full screen";
                 lines.Add($"{DateTime.Now:HH:mm:ss} {state}  {GameDetector.DescribeForeground()}");
                 Thread.Sleep(1000);
             }
             File.WriteAllLines(args[gameCheck + 1], lines);
+            return 0;
+        }
+
+        // Vigil.exe --busy-check report.txt [--seconds 60] : write, every 2 seconds, how busy the CPU is, the busiest apps,
+        // the app in front, and whether that counts as the PC kept busy in the background (what the busy panel follows).
+        int busyCheck = Array.IndexOf(args, "--busy-check");
+        if (busyCheck >= 0 && busyCheck + 1 < args.Length)
+        {
+            int seconds = int.TryParse(Option(args, "--seconds"), out int s) ? Math.Clamp(s, 2, 3600) : 60;
+            BusySettings busy = Settings.Load().Busy;
+            // One probe for the rules, as the display reads it; another reads every app at each sample, to see them all.
+            using var watch = new BusyWatch(new WindowsBusyProbe(), keepFiles: false);
+            using var everyApp = new WindowsBusyProbe();
+            ScreenText text = ScreenText.ForCurrentCulture();
+            everyApp.Apps();
+            var lines = new List<string> { $"limit {BusyWatch.Limit:P0} for {watch.Hold.TotalSeconds:0} s · left out: {(busy.Ignore.Count > 0 ? string.Join(", ", busy.Ignore) : "none")}" };
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.Elapsed.TotalSeconds < seconds)
+            {
+                Thread.Sleep(2000);
+                watch.Sample(DateTime.Now, new BusyContext(busy.Ignore, null));
+                float? total = everyApp.Total();
+                string apps = everyApp.Apps() is { } all ? string.Join(", ", all.Take(5).Select(a => $"{a.Key} \"{everyApp.NameOf(a)}\" {a.Share:P1}")) : "-";
+                string now = watch.Current is { } current
+                    ? $"BUSY since {current.Start:HH:mm:ss}: {string.Join(", ", current.Apps.Select(a => $"{a.Id} \"{text.BusyAppName(a)}\" {a.Share:P0}"))}"
+                    : "calm";
+                lines.Add($"{DateTime.Now:HH:mm:ss} CPU {(total is { } t ? t.ToString("P0") : "-")}  front {everyApp.Foreground() ?? "-"}  {now}  |  {apps}");
+            }
+            foreach (BusyEpisode e in watch.History)
+            {
+                lines.Add($"episode {e.Start:HH:mm:ss}-{e.End:HH:mm:ss}: {string.Join(", ", e.Apps.Select(a => $"{a.Id} \"{text.BusyAppName(a)}\" {a.Share:P0}"))}");
+            }
+            File.WriteAllLines(args[busyCheck + 1], lines);
             return 0;
         }
 
@@ -291,6 +324,7 @@ internal static class Program
             "music" => ScreenView.Music,
             "drives" => ScreenView.Drives,
             "summary" => ScreenView.GameSummary,
+            "busy" => ScreenView.Busy,
             _ => ScreenView.Clock
         };
 
@@ -298,7 +332,7 @@ internal static class Program
         // without the sensors. Without it the real sensors are read twice, a moment apart, for the network rates.
         using var sensors = new SystemSensors { AdminWanted = settings.RunAsAdmin, Approximate = settings.ApproxCpuTemp };
         SystemSnapshot system = SystemSnapshot.Empty;
-        if (view == ScreenView.System)
+        if (view is ScreenView.System or ScreenView.Busy)
         {
             if (args.Contains("--sample"))
             {
@@ -366,7 +400,9 @@ internal static class Program
                 return DriveHealth.Merge(drivesSensors.ReadDrives(), DriveHealth.ReadWindows());
             }
         }
-        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse, drives));
+        // What keeps the PC busy always uses made-up apps; --busy-apps N draws fewer of them (0 to 3).
+        BusyNow? busy = view == ScreenView.Busy ? BusyNow.Sample(now, int.TryParse(Option(args, "--busy-apps"), out int b) ? b : 3) : null;
+        renderer.Draw(now, options, view, new ScreenData(system, weather, world, music, game, inUse, drives, busy));
         using SKData data = renderer.Bitmap.Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(path, data.ToArray());
         return 0;

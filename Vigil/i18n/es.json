@@ -258,6 +258,18 @@
       "VRAM_MAX": "VRAM MÁX",
       "ALERT_TIME": "EN ALERTA"
     },
+    "BUSY": {
+      "TITLE": "OCUPADO",
+      "SINCE": "desde hace {time}",
+      "APP": {
+        "ANTIVIRUS": "Antivirus de Windows",
+        "UPDATE": "Windows Update",
+        "SEARCH": "Indexación de búsqueda",
+        "TELEMETRY": "Telemetría de Windows",
+        "SYSTEM": "Windows (sistema)",
+        "MEMORY": "Compresión de memoria"
+      }
+    },
     "DRIVES": {
       "TITLE": "DISCOS",
       "DISK": "Disco {n}",

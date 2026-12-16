@@ -15,34 +15,34 @@ public static class GameDetector
     /// <summary>The game's window, once seen in front: it stays a game while it is open and fills its monitor.</summary>
     private static IntPtr _game;
 
-    /// <summary>The app filling the screen as a game, or null. <paramref name="isGame"/> says, by <see cref="GameApp.Id"/>, which count.</summary>
-    public static GameApp? FullScreenApp(Func<string, bool> isGame)
+    /// <summary>
+    /// What fills the screen now: the game, and the app filling it whether it counts as a game or not (a film in an
+    /// app marked as no game). <paramref name="isGame"/> says, by <see cref="GameApp.Id"/>, which apps count.
+    /// </summary>
+    public static FullScreenState Check(Func<string, bool> isGame)
     {
-        if (SHQueryUserNotificationState(out int state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN &&
-            Counted(GetForegroundWindow(), isGame) is { } exclusive)
+        IntPtr front = GetForegroundWindow();
+        bool exclusive = SHQueryUserNotificationState(out int state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN;
+        GameApp? filling = front != IntPtr.Zero && (exclusive || ForegroundCoversMonitor()) ? AppOf(front) : null;
+        if (filling is not null && isGame(filling.Id))
         {
-            return exclusive;
+            _game = front;
+            return new FullScreenState(filling, filling);
         }
-        if (ForegroundCoversMonitor() && Counted(GetForegroundWindow(), isGame) is { } borderless) return borderless;
         // With two monitors the game is not always in front: a click on the other one (a chat, a browser) does not end
         // it while its window is still open, not minimized, and filling its monitor. Nor does a video another app
         // plays full screen there, once that app is marked as no game.
         if (_game != IntPtr.Zero && IsWindow(_game) && IsWindowVisible(_game) && !IsIconic(_game) && CoversMonitor(_game) &&
             AppOf(_game) is { } kept && isGame(kept.Id))
         {
-            return kept;
+            return new FullScreenState(kept, filling ?? kept);
         }
         _game = IntPtr.Zero;
-        return null;
+        return new FullScreenState(null, filling);
     }
 
-    /// <summary>The window's app when it counts as a game, remembered as the game's window; null when it does not.</summary>
-    private static GameApp? Counted(IntPtr window, Func<string, bool> isGame)
-    {
-        if (window == IntPtr.Zero || AppOf(window) is not { } app || !isGame(app.Id)) return null;
-        _game = window;
-        return app;
-    }
+    /// <summary>The app of the window in front, or null.</summary>
+    public static GameApp? ForegroundApp() => GetForegroundWindow() is var window && window != IntPtr.Zero ? AppOf(window) : null;
 
     /// <summary>Names already read from programs' files, by path: reading one opens the file.</summary>
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
@@ -60,7 +60,12 @@ public static class GameDetector
             window = inner;
         }
         GetWindowThreadProcessId(window, out uint processId);
-        if (processId == 0) return null;
+        return processId == 0 ? null : AppOfProcess(processId);
+    }
+
+    /// <summary>A process's app: its program by <see cref="GameApp.Id"/>, named as its file names it. Null once it is gone.</summary>
+    public static GameApp? AppOfProcess(uint processId)
+    {
         if (ImagePath(processId) is not { } path)
         {
             try
@@ -85,7 +90,7 @@ public static class GameDetector
         }
     }
 
-    /// <summary>What a program calls itself ("Stremio" for stremio.exe), or null when its file says nothing.</summary>
+    /// <summary>What a program calls itself ("Microsoft Edge" for msedge.exe), or null when its file says nothing.</summary>
     private static string? DisplayName(string path)
     {
         try
@@ -104,7 +109,9 @@ public static class GameDetector
     private static string? ImagePath(uint processId)
     {
         IntPtr process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, processId);
-        if (process == IntPtr.Zero) return null;
+        // A service of another user, or a protected one, without administrator mode: Windows still says which program
+        // it runs, as it tells Task Manager, without opening it.
+        if (process == IntPtr.Zero) return KernelImagePath(processId);
         try
         {
             var buffer = new char[1024];
@@ -116,6 +123,75 @@ public static class GameDetector
             CloseHandle(process);
         }
     }
+
+    /// <summary>
+    /// The program a process runs, from the system's list of processes rather than the process: it needs no rights.
+    /// Windows gives it as a device path (\Device\HarddiskVolume3\...), turned into a drive letter here.
+    /// </summary>
+    private static string? KernelImagePath(uint processId)
+    {
+        const int SystemProcessIdInformation = 88;
+        IntPtr buffer = Marshal.AllocHGlobal(2048);
+        try
+        {
+            var info = new ProcessIdInformation { ProcessId = (IntPtr)processId, MaximumLength = 2048, Buffer = buffer };
+            if (NtQuerySystemInformation(SystemProcessIdInformation, ref info, Marshal.SizeOf<ProcessIdInformation>(), out _) != 0 || info.Length == 0)
+            {
+                return null;
+            }
+            string device = Marshal.PtrToStringUni(buffer, info.Length / 2);
+            return DosPath(device);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    /// <summary>Each drive letter's device ("C:" for \Device\HarddiskVolume3), read again when a path matches none.</summary>
+    private static Dictionary<string, string>? _drives;
+
+    private static string? DosPath(string device)
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            Dictionary<string, string> drives = _drives ??= ReadDrives();
+            foreach ((string target, string letter) in drives)
+            {
+                if (device.StartsWith(target + "\\", StringComparison.OrdinalIgnoreCase)) return letter + device[target.Length..];
+            }
+            _drives = null; // a drive plugged in since
+        }
+        return null;
+    }
+
+    private static Dictionary<string, string> ReadDrives()
+    {
+        var drives = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var target = new char[512];
+        foreach (string drive in Environment.GetLogicalDrives())
+        {
+            string letter = drive.TrimEnd('\\');
+            int length = QueryDosDevice(letter, target, target.Length);
+            if (length > 0) drives[new string(target, 0, Array.IndexOf(target, '\0') is var end and >= 0 ? end : length)] = letter;
+        }
+        return drives;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessIdInformation
+    {
+        public IntPtr ProcessId;
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(int infoClass, ref ProcessIdInformation info, int size, out int needed);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int QueryDosDevice(string device, char[] target, int size);
 
     private static string ClassOf(IntPtr window)
     {
@@ -258,6 +334,15 @@ public static class GameDetector
 
 /// <summary>
 /// An app seen filling the screen as a game. <see cref="Id"/> is its program's file name in lower case, without
-/// ".exe" ("stremio"): what the user's choices go by. <see cref="Name"/> is what the program calls itself.
+/// ".exe" ("msedge"): what the user's choices go by. <see cref="Name"/> is what the program calls itself.
 /// </summary>
 public sealed record GameApp(string Id, string Name);
+
+/// <summary>
+/// What fills the PC's screen. <see cref="Game"/> is the game, when one counts; <see cref="Filling"/> is the app
+/// filling the screen whatever it is, a game or a film in an app marked as no game.
+/// </summary>
+public sealed record FullScreenState(GameApp? Game, GameApp? Filling)
+{
+    public static FullScreenState None { get; } = new(null, null);
+}

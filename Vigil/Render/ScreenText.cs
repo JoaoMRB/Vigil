@@ -43,6 +43,16 @@ public sealed class ScreenText
     /// <summary>The label under one of the summary's numbers, by its id ("cpu-temp-max" → "CPU MAX").</summary>
     public string GameSummaryLabel(string item) => Get($"SCREEN.SUMMARY.{item.ToUpperInvariant().Replace('-', '_')}");
 
+    /// <summary>Over what keeps the PC busy: "BUSY".</summary>
+    public string BusyTitle => Get("SCREEN.BUSY.TITLE");
+
+    /// <summary>How long the PC has been busy: "for 25 min", from a time already written ("25 min").</summary>
+    public string BusySince(string time) => Get("SCREEN.BUSY.SINCE").Replace("{time}", time);
+
+    /// <summary>An app keeping the PC busy: Windows' own work in plain words ("Windows antivirus"), any other by its own name.</summary>
+    public string BusyAppName(BusyApp app) =>
+        WindowsWork.Kind(app.Id) is { } kind ? Get($"SCREEN.BUSY.APP.{kind.ToUpperInvariant()}") : app.Name;
+
     /// <summary>Over the Drives view: "DRIVES".</summary>
     public string DrivesTitle => Get("SCREEN.DRIVES.TITLE");
 

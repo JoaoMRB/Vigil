@@ -14,7 +14,9 @@ public enum ScreenView
     /// <summary>Every drive: its health and how full it is.</summary>
     Drives,
     /// <summary>The summary of the game that just ended, for a few seconds.</summary>
-    GameSummary
+    GameSummary,
+    /// <summary>What keeps the PC busy in the background, while it does.</summary>
+    Busy
 }
 
 public sealed record RenderOptions(
@@ -42,7 +44,7 @@ public static class Orientations
 /// <summary>Everything the views show besides the time.</summary>
 public sealed record ScreenData(
     SystemSnapshot System, WeatherNow? Weather, IReadOnlyList<WorldClockRow> WorldClocks, NowPlaying? Music = null, GameSummary? Game = null,
-    CaptureState? Capture = null, IReadOnlyList<DriveCard>? Drives = null)
+    CaptureState? Capture = null, IReadOnlyList<DriveCard>? Drives = null, BusyNow? Busy = null)
 {
     public static readonly ScreenData Empty = new(SystemSnapshot.Empty, null, []);
 }
@@ -124,6 +126,9 @@ public sealed partial class ScreenRenderer : IDisposable
                 break;
             case ScreenView.GameSummary when data.Game is not null:
                 DrawGameSummary(data.Game, options);
+                break;
+            case ScreenView.Busy when data.Busy is not null:
+                DrawBusy(now, data.Busy, data.System, options);
                 break;
             case ScreenView.Music when data.Music is not null:
                 if (Portrait) DrawMusicPortrait(now, data.Music, options);
